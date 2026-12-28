@@ -40,7 +40,7 @@ It brings hardware identity inventory, scoped device privacy, local system confi
 The desktop ships as one executable. No external GUI runtime or separate collector is required. Keep the file in a stable location if you install its optional Start menu shortcut
 
 - **Overview** shows key readings and comparison totals. Change Veil replaces the current local set after confirmation
-- **Details** shares the snapshot. Click a multi-source Observed cell or press Enter on its row to inspect each method. Ctrl+C copies the selected cell. Technical Details opens selectable text. Copy includes visible values. Export Report includes only filtered field names and consistency outcomes, excludes raw values and diagnostics, and marks privacy protection unverified
+- **Details** shares the snapshot. Click a multi-source Observed cell or press Enter on its row to inspect each method. Ctrl+F opens search. Enter moves from search to the table. F5 repeats the current page’s read-only check. Ctrl+C copies the selected cell. Ctrl+A selects text in search or the details panel. Escape closes the panel or clears focused search. Technical Details opens selectable text. Copy includes visible values. Export Report includes only filtered field names and consistency outcomes, excludes raw values and diagnostics, and marks privacy protection unverified
 - **Adjustments** inspects Windows posture. The only supported change is a reversible user preference for access key underlines
 - **Settings** manages the shortcut, preferences, build details and third-party notices
 

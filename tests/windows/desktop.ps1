@@ -95,6 +95,11 @@ try {
         }
         if ($count -ne $expected) { throw 'Build source expansion failed' }
     }
+    Invoke-Button 29
+    $panel = Wait-ForControl 12
+    if (![Native]::PostMessageW($panel, 0x100, 27, 0)) { throw 'Escape failed' }
+    for ($i = 0; $i -lt 50 -and [Native]::IsWindowVisible($panel); $i++) { Start-Sleep -Milliseconds 50 }
+    if ([Native]::IsWindowVisible($panel)) { throw 'Details panel remained open' }
     Invoke-Button 3
     $null = Wait-ForControl 14
     Invoke-Button 4

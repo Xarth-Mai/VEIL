@@ -26,6 +26,7 @@ const CELL: u32 = WM_APP + 4;
 const CLICK: u32 = WM_APP + 3;
 const TABLE: usize = 10;
 const SEARCH: usize = 11;
+const FIND: usize = 52;
 const PANEL: usize = 12;
 const PREPARE: usize = 50;
 const CHANGE: usize = 17;
@@ -952,6 +953,10 @@ impl App {
             return;
         }
         match id {
+            FIND => {
+                self.page = 1;
+                self.detail.clear();
+            }
             1..=4 | 15 => {
                 self.page = if id == 15 { 1 } else { id - 1 };
                 self.detail.clear();
@@ -1059,6 +1064,22 @@ impl App {
             _ => return,
         }
         self.layout();
+        match id {
+            FIND => {
+                SetFocus(self.child(SEARCH));
+                SendMessageW(self.child(SEARCH), EM_SETSEL, 0, -1);
+            }
+            27..=29 if !self.detail.is_empty() => {
+                SetFocus(self.child(PANEL));
+            }
+            30 | 15 | 32..=48 if self.page < 3 => {
+                SetFocus(self.child(TABLE));
+            }
+            30 => {
+                SetFocus(self.child(4));
+            }
+            _ => {}
+        }
     }
     unsafe fn draw_button(&self, d: &NMCUSTOMDRAW) -> isize {
         if self.hc || d.dwDrawStage != CDDS_PREPAINT {
@@ -1482,6 +1503,9 @@ pub fn run() {
                 );
                 return;
             }
+            if id == SEARCH {
+                SendMessageW(h, EM_SETLIMITTEXT, 511, 0);
+            }
             if id == TABLE {
                 SendMessageW(
                     h,
@@ -1514,13 +1538,39 @@ pub fn run() {
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             if msg.message == WM_KEYDOWN {
                 let list = GetDlgItem(hwnd, TABLE as i32);
+                let search = GetDlgItem(hwnd, SEARCH as i32);
+                let panel = GetDlgItem(hwnd, PANEL as i32);
+                let ctrl = GetKeyState(VK_CONTROL as i32) < 0;
+                if ctrl && msg.wParam == b'F' as usize {
+                    PostMessageW(hwnd, CLICK, FIND, 0);
+                    continue;
+                }
+                if ctrl && msg.wParam == b'A' as usize && (msg.hwnd == search || msg.hwnd == panel)
+                {
+                    SendMessageW(msg.hwnd, EM_SETSEL, 0, -1);
+                    continue;
+                }
+                if msg.wParam == VK_F5 as usize {
+                    for id in [13, 14, INSPECT] {
+                        let button = GetDlgItem(hwnd, id as i32);
+                        if IsWindowVisible(button) != 0 && IsWindowEnabled(button) != 0 {
+                            PostMessageW(hwnd, CLICK, id, 0);
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                if msg.wParam == VK_RETURN as usize && msg.hwnd == search {
+                    SetFocus(list);
+                    continue;
+                }
                 if msg.hwnd == list {
                     match msg.wParam {
                         13 => {
                             PostMessageW(hwnd, WM_APP + 4, usize::MAX, 3);
                             continue;
                         }
-                        67 if GetKeyState(VK_CONTROL as i32) < 0 => {
+                        67 if ctrl => {
                             PostMessageW(hwnd, CLICK, 31, 0);
                             continue;
                         }
@@ -1537,7 +1587,12 @@ pub fn run() {
                     continue;
                 }
                 if msg.wParam == 27 {
-                    PostMessageW(hwnd, CLICK, 30, 0);
+                    if IsWindowVisible(panel) != 0 {
+                        PostMessageW(hwnd, CLICK, 30, 0);
+                    } else if msg.hwnd == search {
+                        SetWindowTextW(search, w!(""));
+                        SetFocus(list);
+                    }
                     continue;
                 }
             }
