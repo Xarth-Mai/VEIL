@@ -1,3 +1,5 @@
+#[cfg(any(test, all(windows, target_arch = "x86_64")))]
+mod environment;
 use veil_core::Snapshot;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

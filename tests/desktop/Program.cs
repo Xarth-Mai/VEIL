@@ -26,6 +26,9 @@ Reject(() => Report.Parse(sample.Replace("null", "\"unexpected\"")));
 Reject(() => Report.Parse(sample.Replace("schema_version\":1", "schema_version\":2")));
 Reject(() => Report.Parse(sample.Replace("\"source\"", "\"device_ref\":\"private\",\"source\"")));
 Reject(() => Report.Parse("{}"));
+var state = new Reading("security.vbs", "Win32_DeviceGuard", "Fresh", "Present", "EnabledNotRunning");
+Check(state.Environment && state.Display != (state with { Value = "Running" }).Display);
+Check((state with { Field = "feature.wsl" }).Group != state.Group);
 const string draft = """
 {"schema_version":1,"drafts":[{"scope":"lab.one","id":"00112233445566778899aabbccddeeff","revision":3,"aliases":4}]}
 """;

@@ -151,7 +151,7 @@ veil doctor
 ```
 
 - Inventory reports active logical processors, installed memory in KiB, firmware type, logical drive count, visible monitor count and IP interface counts by family. SetupAPI counts present disk, display, USB, Bluetooth, media and battery class entries up to 4096 per class. These are setup class entries and can include virtual devices. The interface table also reports numeric type, MTU and operational status for up to 512 interfaces, including virtual interfaces. Additional rows cause a partial result. Names, addresses and stable identifiers are excluded from snapshots. Counts do not establish connectivity, physical device identity or hardware health
-- Environment reports the Windows build, S3, S4 and Modern Standby capabilities and the firmware virtualization feature flag. This flag does not establish IOMMU or hypervisor state. Other areas in section 8 remain planned
+- Environment reports the Windows build, S3, S4 and Modern Standby capabilities and the firmware virtualization feature flag. This flag does not establish IOMMU or hypervisor state. The `wmi` crate reads hypervisor presence, VBS state, memory integrity runtime, DMA protection availability, code integrity policy and three optional feature installation states. The `windows` bindings read the Windows Update Agent reboot flag. An eight-second shared deadline preserves completed results when a provider stalls. An installed WSL feature does not prove WSL2 runtime availability. DMA protection availability does not establish the firmware IOMMU setting. The reboot flag covers Windows Update only
 - Doctor runs both sets of queries once and counts fresh readings. All reports include the build when available. A missing build leaves `platform_build` unset. Each result reports its source and freshness. Further device classes, cancellation and time limits remain open
 - Exit codes are 0 for complete readings, 1 for output failure, 2 for usage errors, 3 for unsupported platforms and 4 for incomplete readings. No build has been qualified for release
 
@@ -286,6 +286,9 @@ A privacy requirement that cannot be implemented with supported mechanisms must 
 
 ## 14. Primary technical references
 
+- [Microsoft: optional feature installation state](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-optionalfeature)
+- [Microsoft: Device Guard observation fields](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity)
+- [Microsoft: Windows Update reboot requirement](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nf-wuapi-isysteminformation-get_rebootrequired)
 - [Microsoft: system information APIs](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/)
 - [Microsoft: device instance properties](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/accessing-device-instance-properties--windows-vista-and-later-)
 - [Microsoft: GetAdaptersAddresses](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getadaptersaddresses)

@@ -303,6 +303,14 @@ pub fn collect(report: Report) -> Snapshot {
             "IsProcessorFeaturePresent",
             Present((enabled != 0).to_string()),
         );
+        super::environment::native::collect(|field, source, state| {
+            let kind = if field == "security.dma_protection_available" {
+                Capability
+            } else {
+                RuntimeState
+            };
+            record(field, kind, source, state);
+        });
     }
     Snapshot {
         schema_version: 1,

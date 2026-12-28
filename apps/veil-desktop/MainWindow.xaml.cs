@@ -94,7 +94,7 @@ public partial class MainWindow : Window
         ProfilePanel.Visibility = sender == Identity ? Visibility.Visible : Visibility.Collapsed;
         PackagePanel.Visibility = sender == Deployment ? Visibility.Visible : Visibility.Collapsed;
         InventoryPanel.Visibility = sender == Deployment ? Visibility.Collapsed : Visibility.Visible;
-        ListTitle.Text = sender == Identity ? "硬件状态" : "系统与电源能力";
+        ListTitle.Text = sender == Identity ? "硬件状态" : "系统状态（只读）";
         Filter.Clear();
         Problems.IsChecked = false;
         ShowRows();

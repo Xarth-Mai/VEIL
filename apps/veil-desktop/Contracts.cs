@@ -10,7 +10,9 @@ namespace Veil;
 internal sealed record Reading(string Field, string Source, string Freshness, string Status, string? Value)
 {
     public bool Environment => Field.StartsWith("sleep.", StringComparison.Ordinal)
-        || Field is "windows.build" or "cpu.firmware_virtualization_reported";
+        || Field.StartsWith("security.", StringComparison.Ordinal)
+        || Field.StartsWith("feature.", StringComparison.Ordinal)
+        || Field is "updates.reboot_required" or "hypervisor.present" or "windows.build" or "cpu.firmware_virtualization_reported";
 
     public string Group => Field switch
     {
@@ -18,6 +20,8 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
         "display.monitors" or "pnp.display" or "pnp.media" => "显示与多媒体",
         "storage.logical_drives" or "pnp.diskdrive" => "存储",
         "pnp.usb" or "pnp.bluetooth" or "pnp.battery" => "外设与电池",
+        _ when Field.StartsWith("security.", StringComparison.Ordinal) => "安全能力与运行状态",
+        _ when Field.StartsWith("feature.", StringComparison.Ordinal) => "Windows 可选功能",
         "sleep.s3" or "sleep.s4" or "sleep.modern_standby" => "电源能力",
         _ => "系统"
     };
@@ -38,6 +42,15 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
         "pnp.bluetooth" => "蓝牙类设备",
         "pnp.media" => "多媒体设备",
         "pnp.battery" => "电池类设备",
+        "hypervisor.present" => "检测到虚拟机监控程序",
+        "updates.reboot_required" => "Windows 更新需重启",
+        "security.vbs" => "基于虚拟化的安全性",
+        "security.memory_integrity_running" => "内存完整性正在运行",
+        "security.dma_protection_available" => "DMA 保护可用",
+        "security.code_integrity_policy" => "代码完整性策略",
+        "feature.hyper_v" => "Hyper-V 功能",
+        "feature.wsl" => "适用于 Linux 的 Windows 子系统",
+        "feature.virtual_machine_platform" => "虚拟机平台",
         "windows.build" => "Windows 内部版本",
         "sleep.s3" => "S3 睡眠支持",
         "sleep.s4" => "S4 休眠支持",
@@ -57,6 +70,14 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
         _ => "未知"
     } : Value switch
     {
+        "Disabled" => "已禁用",
+        "Enabled" => "已启用",
+        "Absent" => "未安装",
+        "EnabledNotRunning" => "已启用，未运行",
+        "Running" => "正在运行",
+        "Off" => "关闭",
+        "Audit" => "审核",
+        "Enforced" => "强制执行",
         "true" => "是",
         "false" => "否",
         _ when Field == "memory.installed_kib" && ulong.TryParse(Value, out var size) => $"{size / 1048576.0:0.##} GiB",

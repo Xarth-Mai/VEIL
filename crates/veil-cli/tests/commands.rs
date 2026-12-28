@@ -30,7 +30,18 @@ fn reports_are_scoped_to_command_and_platform() {
                 command != "environment"
             );
             assert_eq!(text.contains("pnp.diskdrive = "), command != "environment");
-            assert_eq!(text.contains("sleep.s3 = "), command != "inventory");
+            for field in [
+                "sleep.s3",
+                "hypervisor.present",
+                "updates.reboot_required",
+                "security.vbs",
+                "feature.wsl",
+            ] {
+                assert_eq!(
+                    text.contains(&format!("{field} = ")),
+                    command != "inventory"
+                );
+            }
             assert_eq!(
                 text.contains("cpu.logical_active = "),
                 command != "environment"
