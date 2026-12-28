@@ -235,6 +235,8 @@ mod tests {
 }
 
 pub struct Row {
+    // Only static, localized field names may enter the exported report
+    report_name: Option<&'static str>,
     pub cells: [String; 4],
     pub status: Check,
     pub detail: String,
@@ -314,6 +316,7 @@ pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Ve
                 read.error.as_deref().unwrap_or("")
             );
             children.push(Row {
+                report_name: None,
                 cells: [
                     format!("      {source}"),
                     String::new(),
@@ -347,6 +350,7 @@ pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Ve
         observed(f, status, zh)
     };
     let mut rows = vec![Row {
+        report_name: Some(name),
         cells: [
             name.into(),
             readable(f.original.as_deref().unwrap_or("—"), zh).into(),
@@ -387,4 +391,58 @@ fn expansion_never_changes_the_parent() {
     assert_eq!(b[2].status, Check::Mismatch);
     assert_eq!(b[2].cells[3], "43");
     assert!(b[0].detail.contains("43") && b[0].expand.is_some() && a[0].expand.is_none());
+}
+
+pub fn report(rows: &[Row], zh: bool) -> String {
+    let mut out = String::from(if zh {
+        "VEIL · 脱敏报告\r\n隐私保护未验证\r\n信息项\t一致性\r\n"
+    } else {
+        "VEIL · Redacted report\r\nPrivacy protection unverified\r\nItem\tConsistency\r\n"
+    });
+    for row in rows {
+        let Some(name) = row.report_name else {
+            continue;
+        };
+        let (cn, en) = match row.status {
+            Check::Match => ("一致", "Match"),
+            Check::Mismatch => ("不一致", "Mismatch"),
+            Check::Incomplete => ("检查不完整", "Incomplete"),
+            Check::Unread => ("未检查", "Not checked"),
+            Check::Unsupported => ("不支持", "Unsupported"),
+            Check::Unconfigured => ("未设定", "Not configured"),
+        };
+        out.push_str(name);
+        out.push('\t');
+        out.push_str(if zh { cn } else { en });
+        out.push_str("\r\n");
+    }
+    out
+}
+
+#[test]
+fn report_omits_values_methods_and_diagnostics_even_when_expanded() {
+    let field = Field {
+        id: "unknown-secret".into(),
+        original: Some("original-secret".into()),
+        configured: Some("target-secret".into()),
+        rule: Rule::Exact,
+        reads: ["method-secret", "other-secret"]
+            .map(|method| ReadResult {
+                method: method.into(),
+                state: Some(ValueState::Present("value-secret".into())),
+                error: None,
+            })
+            .into(),
+    };
+    for zh in [false, true] {
+        let expanded = rows(&field, field.summary(), true, true, zh);
+        let text = report(&expanded, zh);
+        assert_eq!(
+            text,
+            report(&rows(&field, field.summary(), true, false, zh), zh)
+        );
+        assert!(!text.contains("secret"));
+        assert!(text.contains(if zh { "不一致" } else { "Mismatch" }));
+        assert!(text.contains(if zh { "未验证" } else { "unverified" }));
+    }
 }

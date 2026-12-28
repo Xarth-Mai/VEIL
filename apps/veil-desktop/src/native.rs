@@ -561,8 +561,22 @@ impl App {
                     },
                     true,
                 );
-                self.button(22, w - 296, 108, 116, "复制数据|Copy data", true);
-                self.button(23, w - 172, 108, 148, "导出报告|Export Report", true);
+                self.button(
+                    22,
+                    w - 296,
+                    108,
+                    116,
+                    "复制数据|Copy data",
+                    !self.rows.is_empty(),
+                );
+                self.button(
+                    23,
+                    w - 172,
+                    108,
+                    148,
+                    "导出报告|Export Report",
+                    !self.rows.is_empty(),
+                );
             }
             2 => {
                 self.text(24, 68, 24, self.fg, "系统调整|Adjustments");
@@ -919,7 +933,12 @@ impl App {
                 }
             }
             22 | 23 | 31 => {
-                let value = if id == 31 {
+                if self.rows.is_empty() || id == 31 && self.selected().is_none() {
+                    return;
+                }
+                let value = if id == 23 {
+                    report(&self.rows, self.zh)
+                } else if id == 31 {
                     self.selected().map_or(String::new(), |r| {
                         r.cells[self.column]
                             .trim_start_matches(['▸', '▾'])
@@ -941,7 +960,7 @@ impl App {
                 self.notice = tr(
                     self.zh,
                     match (done, id) {
-                        (true, 23) => "报告已导出|Report exported",
+                        (true, 23) => "脱敏报告已导出|Redacted report exported",
                         (true, _) => "已复制|Copied",
                         _ => "操作未完成|Operation not completed",
                     },
