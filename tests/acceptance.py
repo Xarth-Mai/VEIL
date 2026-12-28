@@ -23,8 +23,16 @@ def candidate(binary, revision):
                 architecture='x64', size_bytes=len(data))
 
 
+# Each evidence reference covers all applicable devices of this category on the test host
+OBSERVERS = ('ordinary', 'administrator', 'kernel')
+CATEGORIES = ('internal_hardware', 'internal_storage', 'windows_installation',
+              'ethernet_current', 'ethernet_permanent', 'wifi_current', 'wifi_permanent')
+
+
 def template(identity):
     return dict(candidate=identity, windows_build=None, edition='', authorization='',
+                exposure={category: {observer: dict(result='NotRun', evidence='')
+                                     for observer in OBSERVERS} for category in CATEGORIES},
                 gui=dict(first_paint_ms=None, idle_working_set_bytes=None),
                 tests={key: dict(result='NotRun', reviewer='', evidence='') for key in CASES})
 
@@ -40,6 +48,31 @@ def object_only(pairs):
 
 def present(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def exposure_errors(matrix):
+    if not isinstance(matrix, dict) or set(matrix) != set(CATEGORIES):
+        return ['T04 requires the complete exposure matrix']
+    errors = []
+    for category, observers in matrix.items():
+        if not isinstance(observers, dict) or set(observers) != set(OBSERVERS):
+            errors.append(f'T04 {category} requires all observer classes')
+            continue
+        excluded = [isinstance(row, dict) and row.get('result') == 'NotApplicable'
+                    for row in observers.values()]
+        if any(excluded) and not all(excluded):
+            errors.append(f'T04 {category} applicability cannot depend on observer privileges')
+        for observer, row in observers.items():
+            if not isinstance(row, dict) or not present(row.get('evidence')):
+                errors.append(f'T04 {category}/{observer} lacks redacted evidence')
+                continue
+            if row.get('result') == 'Pass':
+                continue
+            if (row.get('result') == 'NotApplicable' and present(row.get('reason'))
+                    and category.startswith(('ethernet_', 'wifi_'))):
+                continue
+            errors.append(f'T04 {category}/{observer} has no verified outcome')
+    return errors
 
 
 def blockers(record, identity):
@@ -59,6 +92,7 @@ def blockers(record, identity):
         value = gui.get(key) if isinstance(gui, dict) else None
         if type(value) not in (int, float) or not 0 < value <= limit:
             errors.append('Missing or out-of-budget ' + key)
+    errors.extend(exposure_errors(record.get('exposure')))
     tests = record.get('tests')
     expected = [f'T{i:02}' for i in range(1, 15)]
     if not isinstance(tests, dict) or set(tests) != set(expected) or CASES != expected:

@@ -317,6 +317,8 @@ For each candidate use a new evidence register alongside the build artifacts. Re
 
 At the exact source revision, run `python tests/acceptance.py init target/VEIL.exe target/acceptance.json` once per candidate and Windows build. CI supplies a blank register with its executable. Keep completed copies outside the build tree. Supply redacted evidence references, reviewer names and the authorization reference. Use GUI-only measurements for the two numeric budgets. Include CPU, WARP and accessibility evidence under T13
 
+T04 requires the separate `exposure` matrix as well as the reviewer decision. For every category and observer, link redacted evidence covering every relevant field and device, including the method, time and applicable adapter model and driver. Keep raw identifiers out of the register. A network entry can use `NotApplicable` with an explicit `reason` and evidence of absence or exclusion under §3.1 of the product specification. An inaccessible reading is Blocked, never evidence of absence
+
 Run `python tests/acceptance.py check target/VEIL.exe target/acceptance.json` from the same revision. A nonzero exit blocks qualification. A complete register still needs independent review of its evidence, build provenance and signing. The tool checks the file digest and recorded revision but cannot establish that the binary came from the checkout
 
 ### Operator recovery

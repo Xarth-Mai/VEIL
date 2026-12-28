@@ -10,9 +10,25 @@ class Acceptance(unittest.TestCase):
         self.assertTrue(blockers(record, identity))
         record.update(windows_build=22631, edition='Enterprise', authorization='test')
         record['gui'].update(first_paint_ms=300, idle_working_set_bytes=20_000_000)
+        for observers in record['exposure'].values():
+            for check in observers.values():
+                check.update(result='Pass', evidence='fixture')
         for row in record['tests'].values():
             row.update(result='Pass', reviewer='fixture', evidence='fixture')
         self.assertEqual(blockers(record, identity), [])
+        permanent = record['exposure']['wifi_permanent']['ordinary']
+        for result in ('NotRun', 'Blocked', 'Fail', 'NotApplicable'):
+            permanent.update(result=result)
+            self.assertTrue(blockers(record, identity))
+        permanent.update(reason='No built-in Wi-Fi on fixture host')
+        self.assertTrue(blockers(record, identity))
+        for field in ('wifi_current', 'wifi_permanent'):
+            for row in record['exposure'][field].values():
+                row.update(result='NotApplicable', reason='No built-in Wi-Fi on fixture host')
+        self.assertEqual(blockers(record, identity), [])
+        kernel = record['exposure']['internal_storage'].pop('kernel')
+        self.assertTrue(blockers(record, identity))
+        record['exposure']['internal_storage']['kernel'] = kernel
         self.assertTrue(blockers(record, dict(identity, sha256='other')))
         for key, value in [('first_paint_ms', 301), ('idle_working_set_bytes', 20_000_001),
                            ('first_paint_ms', True), ('first_paint_ms', float('nan'))]:
