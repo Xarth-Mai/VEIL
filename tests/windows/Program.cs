@@ -103,6 +103,10 @@ Draft ReadDraft() => Listing.Parse(Run(portable,"profile","list","--json")).Sing
 Require(Listing.Parse(Run(portable,"profile","list","--json")).Length == 0, "Expected an empty draft store");
 Run(portable, "profile", "create", "--scope", "ci.desktop");
 var before = ReadDraft();
+Rollback.Rehearse(package, () => Require(Hash(cli) == expected && Hash(desktop) == expectedDesktop,
+    "Transaction did not stage both files"));
+Require(!File.Exists(cli) && !File.Exists(desktop), "Rollback left installed files");
+Require(ReadDraft() == before, "Rollback changed the draft");
 Installer("/i", package);
 try
 {
@@ -132,6 +136,7 @@ finally
 {
     Installer("/x", package);
 }
+Rollback.CheckAbsent();
 Require(!File.Exists(cli) && !File.Exists(desktop), "Owned files remain after removal");
 Require(ReadDraft() == (before with { Revision = before.Revision + 1 }), "Uninstall changed the draft");
 Console.WriteLine("VEIL installation, UI, repair and uninstall smoke passed");

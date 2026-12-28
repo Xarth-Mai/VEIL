@@ -2,7 +2,7 @@
 
 ## Status
 
-VEIL is currently in the **design and documentation phase** only. No installable release, validated driver, or verified runtime compatibility exists. All UI screens, profile cards, and status values shown in documentation are **static design previews**; unconfirmed or unverified items are marked as planned or `TBD`.
+VEIL has an **unsigned development build** for isolated testing. No production release, validated driver or qualified Windows build exists. All UI screens, profile cards, and status values shown in documentation are **static design previews**; unconfirmed or unverified items are marked as planned or `TBD`.
 
 ## Intended and permitted scope
 

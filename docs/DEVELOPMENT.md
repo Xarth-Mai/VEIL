@@ -269,9 +269,26 @@ Each result records build, architecture, VEIL revision, test ID, outcome, redact
 | M5 — Desktop | Three views, design tokens, launch motion | T13 passes; UI shows real verified states |
 | M6 — Release | Supported build matrix, evidence register, operator guide | All applicable P0 tests pass; no unresolved P0 limitations |
 
-CI baseline: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a Windows x64 build. CI also publishes the WPF pair, reads actual Rust JSON through the desktop contract, and checks MSI contents. On a push to main, a separate disposable Windows runner exercises installation, UI navigation, a single confirmed rotation, missing-file repair, repeat repair and profile preservation after uninstall. It refuses an existing installation directory or a nonempty draft store. The test deliberately moves the installed test collector and must never run on a production host. Native hardware and interrupted deployment evidence require a dedicated test environment; a hosted CI success is not sufficient.
+CI baseline: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a Windows x64 build. CI also publishes the WPF pair, reads actual Rust JSON through the desktop contract, and checks MSI contents. On a push to main, a separate disposable Windows runner rehearses an explicit MSI transaction rollback before exercising installation, UI navigation, a single confirmed rotation, missing-file repair, repeat repair and profile preservation after uninstall. It refuses an existing installation directory or a nonempty draft store. The test deliberately moves the installed test collector and must never run on a production host. Native hardware and interrupted deployment evidence require a dedicated test environment; a hosted CI success is not sufficient.
 
 Every change includes relevant tests, updates to affected contracts, and a redaction and privilege review. Keep pull requests small. Do not create placeholder drivers, empty service abstractions or speculative extension points.
+
+### Acceptance record
+
+| Target | Qualification | Evidence required before release |
+| --- | --- | --- |
+| Linux x64 development host | Build and synthetic checks only | Rust tests, cross-target checks, desktop contract tests and matching MSI payloads |
+| Hosted Windows x64 | CI configured, no acceptance implied | Record the job URL and exact commit, rollback, install, UI, rotation, repair and removal outcomes |
+| Windows 11 x64 enterprise test estate | No build qualified | Record build and edition, relevant device matrix, operator authorization and all applicable T01–T14 results |
+
+For each candidate use a new evidence register alongside the build artifacts. Record the revision, SHA-256 digests, architecture, OS build, reviewer, test ID, result and redacted evidence location. Use Pass, Fail, NotRun or Blocked. A hosted MSI rollback rehearsal does not simulate a power interruption. A revision increment alone does not demonstrate application delivery. Never mark missing evidence as Pass
+
+### Operator recovery
+
+1. Verify the enterprise source and candidate identity before opening a package. Unsigned development packages remain restricted to disposable authorized test machines. Preserve the original MSI and record the existing non-secret profile revision
+2. Close VEIL before maintenance. Confirm that the Windows Installer registration and installation path belong to this build. If either is ambiguous, stop without changing files
+3. For missing components, run Windows Installer repair with the original package. Recheck collector pairing, profile revision, inventory and native device operation. A failed or interrupted repair requires Windows Installer recovery or enterprise IT review before another attempt
+4. On removal use Programs and Features. Check that the two executables and Start menu entry are gone. Drafts stay in the current user's credential store. Do not delete them as part of automatic cleanup
 
 ## 13. Open decisions and hard blockers
 

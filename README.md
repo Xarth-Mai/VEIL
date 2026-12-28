@@ -64,6 +64,12 @@ Inventory reports host aggregates and per-interface network properties without d
 
 Use `veil report export --redacted` to write the diagnostic summary to standard output. It still includes system capabilities and network configuration statistics
 
+### Test packages
+
+For an authorized isolated Windows x64 test environment, extract `Veil-portable-x64.zip` and open `Veil.Desktop.exe` with the .NET 10 Desktop Runtime installed. Keep the companion CLI beside it. The ZIP requires no MSI registration. Both the ZIP and the MSI are unsigned development artifacts
+
+On Linux, use `python3 packaging/build.py target/desktop target/installer` with wixl and msitools installed. The builder checks both executables, creates a Start menu entry in the MSI and produces SHA256SUMS and a blank Windows acceptance record. Keep completed evidence outside the build output directory
+
 ### Local drafts
 
 Use `veil profile create --scope <label>` to create a draft. Supply a non-sensitive, approved scope label. Windows Credential Manager stores a draft for the current user on this computer. Repeating the command returns the existing management ID. The label is visible in the credential target. Never use a hardware identifier or secret as a label
