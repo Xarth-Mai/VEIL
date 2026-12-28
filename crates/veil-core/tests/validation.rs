@@ -68,7 +68,7 @@ fn only_comparable_evidence_can_establish_a_match() {
             ..reading("other-device", "different")
         },
     ]);
-    let check = |s: &Snapshot| profile().validate_mapping("app", 2, "device", "id", s);
+    let check = |s: &Snapshot| profile().validate_mapping("app", 2, "device", "id", &["a"], s);
     assert_eq!(check(&data).status, Unknown);
     data.observations.push(reading("a", "sample"));
     assert_eq!(check(&data).status, Consistent);
@@ -83,7 +83,7 @@ fn only_comparable_evidence_can_establish_a_match() {
 fn incomplete_or_duplicate_evidence_cannot_pass() {
     let check = |items| {
         profile()
-            .validate_mapping("app", 2, "device", "id", &snapshot(items))
+            .validate_mapping("app", 2, "device", "id", &["a"], &snapshot(items))
             .status
     };
     for state in [
@@ -131,14 +131,15 @@ fn inactive_wrong_scope_and_wrong_revision_expose_no_evidence() {
     let data = snapshot(vec![reading("a", "sample")]);
     let mut p = profile();
     for (scope, rev) in [("other", 2), ("app", 1)] {
-        let result = p.validate_mapping(scope, rev, "device", "id", &data);
+        let result = p.validate_mapping(scope, rev, "device", "id", &["a"], &data);
         assert_eq!(result.status, Unknown);
         assert!(result.evidence_refs.is_empty());
     }
     for state in [ProfileState::Draft, ProfileState::Retired] {
         p.state = state;
         assert_eq!(
-            p.validate_mapping("app", 2, "device", "id", &data).status,
+            p.validate_mapping("app", 2, "device", "id", &["a"], &data)
+                .status,
             Unknown
         );
     }
@@ -153,7 +154,7 @@ fn explicitly_unsupported_methods_do_not_vote() {
             ..reading("b", "")
         },
     ]);
-    let check = |s: &Snapshot| profile().validate_mapping("app", 2, "device", "id", s);
+    let check = |s: &Snapshot| profile().validate_mapping("app", 2, "device", "id", &["a", "b"], s);
     assert_eq!(check(&data).status, Consistent);
     data.observations[0] = reading("a", "different");
     assert_eq!(check(&data).status, Mismatch);
@@ -167,10 +168,29 @@ fn duplicate_or_missing_mapping_never_selects_a_default() {
     let data = snapshot(vec![reading("a", "sample")]);
     p.mappings.extend(profile().mappings);
     for reason in ["invalid_mapping", "missing_mapping"] {
-        let result = p.validate_mapping("app", 2, "device", "id", &data);
+        let result = p.validate_mapping("app", 2, "device", "id", &["a"], &data);
         assert_eq!(result.status, Unknown);
         assert_eq!(result.reason_code, reason);
         assert!(result.evidence_refs.is_empty());
         p.mappings.clear();
     }
+}
+
+#[test]
+fn missing_expected_methods_cannot_be_replaced_by_unrelated_success() {
+    let mut data = snapshot(vec![reading("a", "sample")]);
+    let check = |methods: &[&str], data: &Snapshot| {
+        profile().validate_mapping("app", 2, "device", "id", methods, data)
+    };
+    for methods in [&[][..], &[""], &["a", "a"]] {
+        assert_eq!(check(methods, &data).reason_code, "invalid_method_contract");
+    }
+    let methods = &["a", "b"];
+    assert_eq!(check(methods, &data).status, Unknown);
+    data.observations.push(reading("other", "sample"));
+    assert_eq!(check(methods, &data).status, Unknown);
+    data.observations[0] = reading("a", "different");
+    assert_eq!(check(methods, &data).status, Mismatch);
+    data.observations = vec![reading("b", "sample"), reading("a", "sample")];
+    assert_eq!(check(methods, &data).status, Consistent);
 }

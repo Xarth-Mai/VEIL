@@ -12,6 +12,7 @@ impl Profile {
         revision: u64,
         device: &str,
         field: &str,
+        expected_methods: &[&str],
         snapshot: &Snapshot,
     ) -> ValidationResult {
         use ValidationStatus::{Consistent, Mismatch, Unknown, Unsupported};
@@ -49,7 +50,16 @@ impl Profile {
             return result;
         }
 
-        let mut sources = HashSet::new();
+        // The method contract comes from the caller, never from the evidence itself
+        let mut pending = HashSet::new();
+        if expected_methods.is_empty()
+            || expected_methods
+                .iter()
+                .any(|&m| m.trim().is_empty() || !pending.insert(m))
+        {
+            result.reason_code = "invalid_method_contract".into();
+            return result;
+        }
         let mut incomplete = false;
         use crate::comparison::{Check, aggregate};
         let mut checks = Vec::new();
@@ -68,7 +78,7 @@ impl Profile {
                 incomplete = true;
                 continue;
             }
-            if !sources.insert(&item.source) {
+            if !pending.remove(item.source.as_str()) {
                 incomplete = true;
             }
             checks.push(match &item.value_state {
@@ -78,7 +88,7 @@ impl Profile {
                 _ => Check::Incomplete,
             });
         }
-        if incomplete || checks.is_empty() {
+        if incomplete || !pending.is_empty() {
             checks.push(Check::Incomplete)
         }
         let (status, reason) = match aggregate(checks) {

@@ -215,7 +215,28 @@ pub fn modules(
             error,
         });
     };
-    for o in snapshot.observations {
+    let mut observations = snapshot.observations;
+    observations.retain(|o| {
+        o.scope == "host"
+            && matches!(
+                o.semantic,
+                veil_core::Semantic::Capability
+                    | veil_core::Semantic::RuntimeState
+                    | veil_core::Semantic::Topology
+            )
+    });
+    for (id, source) in [
+        ("windows.build", "CurrentBuildNumber"),
+        ("memory.installed_kib", "GetPhysicallyInstalledSystemMemory"),
+    ] {
+        if !observations
+            .iter()
+            .any(|o| o.field == id && o.source == source)
+        {
+            add(id.into(), source.into(), ValueState::Missing, false)
+        }
+    }
+    for o in observations {
         let stale = o.freshness != veil_core::Freshness::Fresh;
         add(o.field, o.source, o.value_state, stale)
     }
@@ -252,12 +273,43 @@ mod tests {
     use std::time::UNIX_EPOCH;
     use veil_core::*;
     #[test]
+    fn absent_native_read_is_incomplete_even_if_wmi_succeeds() {
+        let data = modules(
+            Snapshot {
+                schema_version: 1,
+                capture_id: "x".into(),
+                captured_at: UNIX_EPOCH,
+                platform_build: None,
+                observations: vec![],
+            },
+            std::array::from_fn(|_| ValueState::Present("42".into())),
+            ValueState::Missing,
+            false,
+            &[],
+        );
+        for id in ["windows.build", "memory.installed_kib"] {
+            let f = data
+                .iter()
+                .flat_map(|m| &m.fields)
+                .find(|f| f.id == id)
+                .unwrap();
+            assert_eq!(f.summary(), Check::Incomplete);
+            assert_eq!(f.reads.len(), 2);
+            assert_eq!(f.reads[1].raw(), Some("42"));
+        }
+    }
+    #[test]
     fn unconfigured_build_keeps_both_sources_and_no_false_pass() {
         let item = |id: &str| Observation {
             device_ref: None,
             field: id.into(),
             semantic: Semantic::RuntimeState,
-            source: "registry".into(),
+            source: if id == "memory.installed_kib" {
+                "GetPhysicallyInstalledSystemMemory"
+            } else {
+                "CurrentBuildNumber"
+            }
+            .into(),
             scope: "host".into(),
             value_state: ValueState::Present("22631".into()),
             observed_at: UNIX_EPOCH,
