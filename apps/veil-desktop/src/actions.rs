@@ -67,22 +67,25 @@ pub fn cues() -> Result<bool> {
     }
     Ok(v != 0)
 }
-pub fn managed() -> Result<bool> {
-    Ok(preference(w!("RestoreCuesOff"))? == 1)
+use super::recovery::{Action, Journal};
+pub fn journal() -> Result<Journal> {
+    Ok(Journal::decode(preference(w!("RestoreCuesOff"))?)?)
 }
-pub fn adjust(enable: bool) -> Result<()> {
-    if managed()? == enable {
-        return Err("Adjustment record changed".into());
-    }
-    if cues()? == enable {
-        if !enable {
-            return save(w!("RestoreCuesOff"), 0);
-        }
-        return Err("Setting changed".into());
-    }
-    if enable {
-        save(w!("RestoreCuesOff"), 1)?
-    }
+pub fn adjust(action: Action) -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let path = known_folder(&FOLDERID_LocalAppData)?.join("VEIL.Adjustment.lock");
+    let _lock = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(0)
+        .custom_flags(windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(path)?;
+    action.run(journal()?, cues, set_cues, |state| {
+        save(w!("RestoreCuesOff"), state as u32)
+    })
+}
+fn set_cues(enable: bool) -> Result<()> {
     if unsafe {
         SystemParametersInfoW(
             SPI_SETKEYBOARDCUES,
@@ -92,17 +95,7 @@ pub fn adjust(enable: bool) -> Result<()> {
         )
     } == 0
     {
-        let error = io::Error::last_os_error();
-        if enable && matches!(cues(), Ok(false)) {
-            save(w!("RestoreCuesOff"), 0)?
-        }
-        return Err(error.into());
-    }
-    if cues()? != enable {
-        return Err("Verification failed".into());
-    }
-    if !enable {
-        save(w!("RestoreCuesOff"), 0)?
+        return Err(io::Error::last_os_error().into());
     }
     Ok(())
 }
@@ -148,16 +141,16 @@ pub fn system_info(tx: std::sync::mpsc::Sender<[ValueState; 4]>) {
     }
     let _ = tx.send(values);
 }
-fn programs() -> Result<PathBuf> {
+fn known_folder(id: &windows::core::GUID) -> Result<PathBuf> {
     unsafe {
-        let p = SHGetKnownFolderPath(&FOLDERID_Programs, KF_FLAG_DEFAULT, None)?;
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None)?;
         let path = p.to_string();
         CoTaskMemFree(Some(p.0.cast()));
         Ok(PathBuf::from(path?))
     }
 }
 pub fn shortcut(action: Option<bool>) -> Result<bool> {
-    shortcut_at(&programs()?, action)
+    shortcut_at(&known_folder(&FOLDERID_Programs)?, action)
 }
 fn shortcut_at(folder: &std::path::Path, action: Option<bool>) -> Result<bool> {
     let path = folder.join("VEIL.lnk");

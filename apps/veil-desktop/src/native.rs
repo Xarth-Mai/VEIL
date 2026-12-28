@@ -1,5 +1,6 @@
 //! HWNDs and rendering resources stay on the message thread
 #![allow(unsafe_op_in_unsafe_fn)]
+use super::recovery::{Action, Journal};
 use super::{actions::*, data::*, paint::Canvas};
 use std::{
     cell::RefCell,
@@ -30,6 +31,7 @@ const PREPARE: usize = 50;
 const CHANGE: usize = 17;
 const APPLY: usize = 18;
 const RESTORE: usize = 19;
+const CLEAR: usize = 51;
 const INSPECT: usize = 49;
 const INSTALL: usize = 20;
 const REMOVE: usize = 21;
@@ -47,7 +49,7 @@ struct Capture {
     snapshot: Snapshot,
     system: [ValueState; 4],
     cues: ValueState,
-    managed: Option<bool>,
+    managed: Option<Journal>,
 }
 struct Outcome {
     plan: Option<ChangePlan>,
@@ -68,7 +70,9 @@ fn work(id: usize, confirmed: Option<ChangePlan>) -> Outcome {
             .ok_or_else(|| "No confirmed change".into())
             .and_then(change),
         INSTALL | REMOVE => shortcut(Some(id == INSTALL)).map(|v| installed = Some(v)),
-        APPLY | RESTORE => adjust(id == APPLY),
+        APPLY => adjust(Action::Enable),
+        RESTORE => adjust(Action::Restore),
+        CLEAR => adjust(Action::Clear),
         _ => Ok(()),
     }
     .err()
@@ -76,7 +80,7 @@ fn work(id: usize, confirmed: Option<ChangePlan>) -> Outcome {
     if id == 0 || error.is_some() && matches!(id, INSTALL | REMOVE) {
         installed = shortcut(None).ok()
     }
-    if matches!(id, 0 | 13 | 14 | APPLY | RESTORE) {
+    if matches!(id, 0 | 13 | 14 | APPLY | RESTORE | CLEAR) {
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
             system_info(sender);
@@ -96,7 +100,7 @@ fn work(id: usize, confirmed: Option<ChangePlan>) -> Outcome {
             cues: cues()
                 .map(|v| ValueState::Present(v.to_string()))
                 .unwrap_or(ValueState::Failed),
-            managed: managed().ok(),
+            managed: journal().ok(),
         });
     }
     if init.is_ok() {
@@ -128,7 +132,7 @@ struct App {
     sub: u32,
     scale: f32,
     installed: Option<bool>,
-    managed: Option<bool>,
+    managed: Option<Journal>,
     last: String,
     build: String,
     pending: Option<(usize, mpsc::Receiver<Outcome>)>,
@@ -304,7 +308,7 @@ impl App {
                 REMOVE => "正在卸载…|Uninstalling…",
                 14 | INSPECT => "正在检查…|Checking…",
                 APPLY => "正在调整…|Adjusting…",
-                RESTORE => "正在恢复…|Restoring…",
+                RESTORE | CLEAR => "正在恢复…|Restoring…",
                 _ => "正在读取…|Reading…",
             },
         )
@@ -343,7 +347,7 @@ impl App {
                 c.snapshot,
                 c.system,
                 c.cues,
-                self.managed == Some(true),
+                self.managed == Some(Journal::Applied),
                 &self.modules,
             );
             self.counts = [0; 4];
@@ -402,6 +406,7 @@ impl App {
                     INSTALL => "已安装|Installed",
                     REMOVE => "已卸载|Uninstalled",
                     APPLY => "已重新检查调整结果|Adjustments checked",
+                    CLEAR => "已清除恢复记录|Recovery record cleared",
                     RESTORE => "已恢复|Restored",
                     14 | INSPECT => "检查完成|Check complete",
                     _ => "",
@@ -446,14 +451,9 @@ impl App {
         }
         let counts = self.counts;
         self.rows.clear();
-        let mut can_apply = false;
-        let mut can_restore = false;
+        let action = self.adjustment();
         for (i, m) in self.modules.iter().enumerate() {
             for (f, &check) in m.fields.iter().zip(&self.checks[i]) {
-                if f.id == "keyboard.cues" {
-                    can_apply = self.managed == Some(false) && f.reads[0].raw() == Some("false");
-                    can_restore = self.managed == Some(true) && f.reads[0].raw().is_some();
-                }
                 let show = match self.page {
                     0 => matches!(
                         f.id.as_str(),
@@ -631,17 +631,34 @@ impl App {
                     68,
                     172,
                     "一键调整|Apply Adjustments",
-                    free && supported && can_apply,
+                    free && supported && action == Some(Action::Enable),
                 );
                 self.button(
                     RESTORE,
                     w - 196,
                     108,
                     172,
-                    "恢复快捷键设置|Restore underlines",
-                    free && can_restore,
+                    if action == Some(Action::Clear) {
+                        "清除恢复记录|Clear recovery record"
+                    } else {
+                        "恢复快捷键设置|Restore underlines"
+                    },
+                    free && matches!(action, Some(Action::Restore | Action::Clear)),
                 );
-                y = 152;
+                let recovery = match self.managed {
+                    Some(Journal::Applying | Journal::Restoring) => {
+                        "操作中断，请检查设置并恢复|Interrupted. Check the setting and restore"
+                    }
+                    Some(Journal::Applied) => {
+                        "已保存快捷键下划线的原始设置|Original underline preference saved"
+                    }
+                    None => {
+                        "恢复记录不可用，请检查权限|Recovery record unavailable. Check permissions"
+                    }
+                    _ => "",
+                };
+                self.text(24, 140, 12, self.sub, recovery);
+                y = 168;
             }
             _ => {
                 self.text(24, 64, 24, self.fg, "设置|Settings");
@@ -860,6 +877,14 @@ impl App {
             LVNI_SELECTED as isize,
         ) as usize)
     }
+    fn adjustment(&self) -> Option<Action> {
+        let cues = self
+            .modules
+            .iter()
+            .flat_map(|m| &m.fields)
+            .find(|f| f.id == "keyboard.cues")?;
+        Action::plan(self.managed?, cues.reads.first()?.raw()?.parse().ok()?)
+    }
     unsafe fn confirm(&self, id: usize) -> bool {
         let (title, body, ok) = match id {
             CHANGE => (
@@ -882,18 +907,11 @@ impl App {
                 "显示快捷键下划线　关闭 → 开启\n当前用户 · 更易识别菜单快捷键 · 无需管理员权限或重启|Access key underlines   Off → On\nShow menu shortcuts for this user. No elevation or restart required.",
                 "一键调整|Apply Adjustments",
             ),
-            _ if self
-                .modules
-                .iter()
-                .flat_map(|m| &m.fields)
-                .any(|f| f.id == "keyboard.cues" && f.reads[0].raw() == Some("false")) =>
-            {
-                (
-                    "恢复|Restore",
-                    "快捷键下划线已关闭。仅清除此用户的恢复记录，无需重启。|Underlines are already off. Clear this user’s recovery record only. No restart required.",
-                    "恢复|Restore",
-                )
-            }
+            CLEAR => (
+                "恢复|Restore",
+                "快捷键下划线已关闭。仅清除此用户的恢复记录，无需重启。|Underlines are already off. Clear this user’s recovery record only. No restart required.",
+                "恢复|Restore",
+            ),
             _ => (
                 "恢复|Restore",
                 "显示快捷键下划线　开启 → 关闭\n当前用户 · 仅按 Alt 时显示 · 无需管理员权限或重启|Access key underlines   On → Off\nShow on Alt for this user. No elevation or restart required.",
@@ -955,6 +973,14 @@ impl App {
             }
             CHANGE if self.page == 0 => self.start(PREPARE, None),
             APPLY..=REMOVE => {
+                if IsWindowEnabled(self.child(id)) == 0 || IsWindowVisible(self.child(id)) == 0 {
+                    return;
+                }
+                let id = if id == RESTORE && self.adjustment() == Some(Action::Clear) {
+                    CLEAR
+                } else {
+                    id
+                };
                 if self.pending.is_none() && self.confirm(id) {
                     self.detail.clear();
                     self.start(id, None)
@@ -1210,8 +1236,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> is
     match msg {
         WM_CLOSE
             if STATE.with(|cell| {
-                cell.try_borrow()
-                    .map_or(true, |a| matches!(a.pending, Some((CHANGE..=REMOVE, _))))
+                cell.try_borrow().map_or(true, |a| {
+                    matches!(a.pending, Some((CHANGE..=REMOVE | CLEAR, _)))
+                })
             }) =>
         {
             return 0;

@@ -7,6 +7,8 @@ mod data;
 mod native;
 #[cfg(windows)]
 mod paint;
+#[cfg(any(windows, test))]
+mod recovery;
 fn main() {
     #[cfg(windows)]
     native::run();
