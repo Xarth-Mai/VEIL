@@ -139,9 +139,12 @@ fn save(draft: &Draft) -> Result<(), Error> {
 }
 
 pub(super) fn execute(request: Request<'_>) -> Result<Vec<Summary>, Error> {
-    let _lock = matches!(request, Request::Create(_) | Request::Rotate(..))
-        .then(writer_lock)
-        .transpose()?;
+    let _lock = matches!(
+        request,
+        Request::Create(_) | Request::CreateNew(_) | Request::Rotate(..)
+    )
+    .then(writer_lock)
+    .transpose()?;
     let now = UNIX_EPOCH
         .elapsed()
         .map_err(|_| Error::Unavailable)?

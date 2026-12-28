@@ -26,6 +26,7 @@ const CLICK: u32 = WM_APP + 3;
 const TABLE: usize = 10;
 const SEARCH: usize = 11;
 const PANEL: usize = 12;
+const PREPARE: usize = 50;
 const CHANGE: usize = 17;
 const APPLY: usize = 18;
 const RESTORE: usize = 19;
@@ -49,18 +50,23 @@ struct Capture {
     managed: Option<bool>,
 }
 struct Outcome {
+    plan: Option<ChangePlan>,
     capture: Option<Capture>,
     installed: Option<bool>,
     error: Option<String>,
 }
-fn work(id: usize) -> Outcome {
+fn work(id: usize, confirmed: Option<ChangePlan>) -> Outcome {
+    let mut plan = None;
     use windows::Win32::System::Com::*;
     let init = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let mut installed = None;
     let mut capture = None;
     let error = match id {
         INSPECT => shortcut(None).map(|v| installed = Some(v)),
-        CHANGE => change(),
+        PREPARE => prepare_change().map(|p| plan = Some(p)),
+        CHANGE => confirmed
+            .ok_or_else(|| "No confirmed change".into())
+            .and_then(change),
         INSTALL | REMOVE => shortcut(Some(id == INSTALL)).map(|v| installed = Some(v)),
         APPLY | RESTORE => adjust(id == APPLY),
         _ => Ok(()),
@@ -97,6 +103,7 @@ fn work(id: usize) -> Outcome {
         unsafe { CoUninitialize() }
     }
     Outcome {
+        plan,
         capture,
         installed,
         error,
@@ -282,7 +289,7 @@ impl App {
     fn text(&mut self, x: i32, y: i32, size: i32, c: u32, s: &str) {
         self.labels.push((x, y, size, c, tr(self.zh, s).into()))
     }
-    unsafe fn start(&mut self, id: usize) {
+    unsafe fn start(&mut self, id: usize, confirmed: Option<ChangePlan>) {
         if self.pending.is_some() {
             return;
         }
@@ -303,7 +310,7 @@ impl App {
         )
         .into();
         std::thread::spawn(move || {
-            let _ = tx.send(work(id));
+            let _ = tx.send(work(id, confirmed));
             PostMessageW(hwnd as HWND, DONE, 0, 0);
         });
     }
@@ -315,6 +322,14 @@ impl App {
             self.notice = tr(self.zh, "操作失败，请重试|Operation failed. Try again").into();
             return;
         };
+        if let Some(plan) = result.plan {
+            self.notice.clear();
+            if self.page == 0 && self.confirm(CHANGE) {
+                self.detail.clear();
+                self.start(CHANGE, Some(plan));
+            }
+            return;
+        }
         if matches!(id, 0 | INSTALL | REMOVE | INSPECT) {
             self.installed = result.installed
         }
@@ -364,6 +379,15 @@ impl App {
             self.detail.clear();
         }
         if let Some(e) = result.error {
+            if id == CHANGE && matches!(e.as_str(), "Conflict" | "NotFound") {
+                self.detail = e;
+                self.notice = tr(
+                    self.zh,
+                    "配置已变更，请重新确认|Configuration changed. Confirm again",
+                )
+                .into();
+                return;
+            }
             self.detail = e;
             self.notice = tr(
                 self.zh,
@@ -923,16 +947,17 @@ impl App {
             }
             13 | 14 | INSPECT => {
                 self.detail.clear();
-                self.start(id)
+                self.start(id, None)
             }
             16 => {
                 self.filter = !self.filter;
                 self.detail.clear()
             }
-            CHANGE..=REMOVE => {
+            CHANGE if self.page == 0 => self.start(PREPARE, None),
+            APPLY..=REMOVE => {
                 if self.pending.is_none() && self.confirm(id) {
                     self.detail.clear();
-                    self.start(id)
+                    self.start(id, None)
                 }
             }
             22 | 23 | 31 => {
@@ -1421,7 +1446,7 @@ pub fn run() {
             a.start = Some(Instant::now());
             a.theme();
 
-            a.start(0);
+            a.start(0, None);
             a.layout()
         });
         ShowWindow(hwnd, SW_SHOW);

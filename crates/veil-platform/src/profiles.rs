@@ -18,6 +18,7 @@ pub enum Error {
 
 pub enum Request<'a> {
     Create(&'a str),
+    CreateNew(&'a str),
     List,
     Show(&'a str),
     Rotate(&'a str, u64),
@@ -47,7 +48,9 @@ fn valid_id(id: &str) -> bool {
 
 pub fn execute(request: Request<'_>) -> Result<Vec<Summary>, Error> {
     match request {
-        Request::Create(scope) if !valid_scope(scope) => return Err(Error::InvalidInput),
+        Request::Create(scope) | Request::CreateNew(scope) if !valid_scope(scope) => {
+            return Err(Error::InvalidInput);
+        }
         Request::Rotate(_, 0) => return Err(Error::InvalidInput),
         Request::Show(id) | Request::Rotate(id, _) if !valid_id(id) => {
             return Err(Error::InvalidInput);

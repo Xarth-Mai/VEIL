@@ -1,6 +1,6 @@
 use std::{fs, io, path::PathBuf, ptr::null_mut};
 use veil_core::ValueState;
-use veil_platform::profiles::{Request, execute};
+use veil_platform::profiles::{Request, Summary, execute};
 use windows::{
     Win32::{System::Com::*, UI::Shell::*},
     core::{HSTRING, Interface},
@@ -10,14 +10,18 @@ use windows_sys::{
     core::w,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-pub fn change() -> Result<()> {
-    let scope = "veil.current";
+const CURRENT: &str = "veil.current";
+pub struct ChangePlan(Option<Summary>);
+pub fn prepare_change() -> Result<ChangePlan> {
     let list = execute(Request::List).map_err(|e| format!("{e:?}"))?;
-    let req = match list.iter().find(|s| s.scope == scope) {
+    Ok(ChangePlan(list.into_iter().find(|s| s.scope == CURRENT)))
+}
+pub fn change(plan: ChangePlan) -> Result<()> {
+    let request = match &plan.0 {
         Some(s) => Request::Rotate(&s.id, s.revision),
-        None => Request::Create(scope),
+        None => Request::CreateNew(CURRENT),
     };
-    execute(req).map_err(|e| format!("{e:?}"))?;
+    execute(request).map_err(|e| format!("{e:?}"))?;
     Ok(())
 }
 pub fn preference(key: *const u16) -> Result<u32> {

@@ -140,8 +140,11 @@ pub(super) fn resolve(
             return Ok(rows.iter().map(Draft::summary).collect());
         }
         Request::Show(id) => return Ok(vec![find(id)?.summary()]),
-        Request::Create(scope) => {
+        Request::Create(scope) | Request::CreateNew(scope) => {
             if let Some(existing) = rows.iter().find(|d| d.scope_id == scope) {
+                if matches!(request, Request::CreateNew(_)) {
+                    return Err(Error::Conflict);
+                }
                 return Ok(vec![existing.summary()]);
             }
             if rows.len() >= LIMIT {
@@ -187,6 +190,29 @@ mod tests {
     }
     fn no_random() -> Result<Zeroizing<[u8; 80]>, Error> {
         panic!("unexpected generation")
+    }
+
+    #[test]
+    fn simultaneous_first_creation_cannot_silently_reuse_another_set() {
+        assert!(matches!(
+            resolve(
+                Request::CreateNew("team.one"),
+                vec![initial()],
+                no_random,
+                1,
+                no_write
+            ),
+            Err(Error::Conflict)
+        ));
+        let created = resolve(
+            Request::CreateNew("team.one"),
+            vec![],
+            || Ok(sample(1)),
+            1,
+            |_| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(created[0].revision, 1);
     }
 
     #[test]
