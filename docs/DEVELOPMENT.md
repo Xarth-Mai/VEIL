@@ -194,6 +194,10 @@ No kernel module is planned for the initial release. Any later legitimate integr
 
 ## 9. Deployment and recovery
 
+**M4 development package** — With Python 3, wixl and msitools on Linux run `python3 packaging/build.py INPUT_DIR OUTPUT_DIR` against an isolated directory containing the Windows x64 `veil.exe`. The builder inspects MSI scope, architecture, transaction sequence and file ownership and compares the extracted payload to the inputs. The printed hash identifies the artifact, without authenticating its publisher
+
+The unsigned test MSI uses Windows Installer standard actions in Program Files. Windows Installer owns rollback, maintenance and removal. It never creates or deletes user credentials. Do not install over a different build with the same product version. Upgrades, signed distribution, interrupted maintenance and native recovery still require validation
+
 Implement standalone deployment first. Use the same validated package for any future enterprise image integration. Treat package trust and profile continuity as independent gates.
 
 Lifecycle: Absent -> Installing -> Ready -> Repairing -> Ready, with Failed and RecoveryRequired for incomplete operations. Activation of an application profile is separate from installation.
