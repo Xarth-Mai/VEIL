@@ -12,6 +12,7 @@ use windows::{
     core::{Result, w},
 };
 pub struct Canvas {
+    pub warp: bool,
     factory: ID2D1Factory,
     swap: IDXGISwapChain,
     target: ID2D1RenderTarget,
@@ -26,7 +27,10 @@ fn color(rgb: u32) -> D2D1_COLOR_F {
     }
 }
 impl Canvas {
-    pub fn new(hwnd: HWND, dpi: f32) -> Result<Self> {
+    pub fn new(hwnd: HWND, dpi: f32, force_warp: bool) -> Result<Self> {
+        if force_warp {
+            return Self::create(hwnd, dpi, D3D_DRIVER_TYPE_WARP);
+        }
         Self::create(hwnd, dpi, D3D_DRIVER_TYPE_HARDWARE)
             .or_else(|_| Self::create(hwnd, dpi, D3D_DRIVER_TYPE_WARP))
     }
@@ -77,6 +81,7 @@ impl Canvas {
                 },
             )?;
             Ok(Self {
+                warp: driver == D3D_DRIVER_TYPE_WARP,
                 factory,
                 swap,
                 target,

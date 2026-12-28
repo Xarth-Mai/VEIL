@@ -115,6 +115,8 @@ fn work(id: usize, confirmed: Option<ChangePlan>) -> Outcome {
 }
 #[derive(Default)]
 struct App {
+    benchmark: bool,
+    force_warp: bool,
     hwnd: HWND,
     page: usize,
     group: usize,
@@ -423,7 +425,7 @@ impl App {
             return;
         }
         let zh = self.zh;
-        let free = self.pending.is_none();
+        let free = !self.benchmark && self.pending.is_none();
         let supported = self.build.parse::<u32>().is_ok_and(|build| build >= 22631);
         let state = match self.installed {
             None => "状态未知|Unknown",
@@ -946,6 +948,9 @@ impl App {
         TaskDialogIndirect(&conf, &mut answer, null_mut(), null_mut()) == 0 && answer == 101
     }
     unsafe fn click(&mut self, id: usize) {
+        if self.benchmark {
+            return;
+        }
         match id {
             1..=4 | 15 => {
                 self.page = if id == 15 { 1 } else { id - 1 };
@@ -1132,6 +1137,7 @@ impl App {
             self.canvas = Canvas::new(
                 windows::Win32::Foundation::HWND(self.hwnd),
                 self.scale * 96.,
+                self.force_warp,
             )
             .ok()
         }
@@ -1182,6 +1188,23 @@ impl App {
             );
         }
         EndPaint(self.hwnd, &ps);
+        if self.benchmark
+            && IsWindowVisible(self.hwnd) != 0
+            && GetPropW(self.hwnd, w!("VEIL.FirstPaint")).is_null()
+        {
+            let mut time = FILETIME::default();
+            windows_sys::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime(
+                &mut time,
+            );
+            let ticks = ((time.dwHighDateTime as u64) << 32) | time.dwLowDateTime as u64;
+            let backend = match &self.canvas {
+                None => 3,
+                Some(c) if c.warp => 2,
+                _ => 1,
+            };
+            SetPropW(self.hwnd, w!("VEIL.Renderer"), backend as HANDLE);
+            SetPropW(self.hwnd, w!("VEIL.FirstPaint"), ticks as HANDLE);
+        }
         if !fallback && t < 1400. && IsIconic(self.hwnd) == 0 {
             InvalidateRect(self.hwnd, null(), 0);
         } else {
@@ -1244,6 +1267,8 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> is
             return 0;
         }
         WM_DESTROY => {
+            RemovePropW(hwnd, w!("VEIL.FirstPaint"));
+            RemovePropW(hwnd, w!("VEIL.Renderer"));
             PostQuitMessage(0);
             return 0;
         }
@@ -1473,7 +1498,15 @@ pub fn run() {
             a.start = Some(Instant::now());
             a.theme();
 
-            a.start(0, None);
+            let mode = std::env::args_os().nth(1);
+            a.force_warp = mode.as_deref() == Some(std::ffi::OsStr::new("--benchmark-warp"));
+            a.benchmark =
+                a.force_warp || mode.as_deref() == Some(std::ffi::OsStr::new("--benchmark-gui"));
+            if a.benchmark {
+                a.notice = "GUI benchmark".into()
+            } else {
+                a.start(0, None);
+            }
             a.layout()
         });
         ShowWindow(hwnd, SW_SHOW);

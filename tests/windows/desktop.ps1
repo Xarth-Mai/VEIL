@@ -6,6 +6,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class Native {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)] public static extern IntPtr GetPropW(IntPtr hwnd, string name);
   [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr parent);
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr parent, int id);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
@@ -14,6 +15,44 @@ public static class Native {
   [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr hwnd, int message, int w, int l);
 }
 '@
+function Measure-Desktop([string]$Mode) {
+    $process = Start-Process -FilePath $binary.FullName -ArgumentList $Mode -PassThru
+    try {
+        $start = $process.StartTime.ToUniversalTime().ToFileTimeUtc()
+        for ($i = 0; $i -lt 200; $i++) {
+            Start-Sleep -Milliseconds 50
+            $process.Refresh()
+            if ($process.HasExited) { throw 'Benchmark exited early' }
+            $window = $process.MainWindowHandle
+            $first = [Native]::GetPropW($window, 'VEIL.FirstPaint').ToInt64()
+            if ($first -gt 0) { break }
+        }
+        if ($first -le $start) { throw 'Missing or invalid first paint timestamp' }
+        $renderer = [Native]::GetPropW($window, 'VEIL.Renderer').ToInt32()
+        if ($renderer -notin 1,2) { throw 'Direct2D presentation failed' }
+        if ($Mode -eq '--benchmark-warp' -and $renderer -ne 2) { throw 'Expected WARP' }
+        Start-Sleep -Seconds 2
+        $process.Refresh()
+        $cpu = $process.TotalProcessorTime
+        Start-Sleep -Seconds 3
+        $process.Refresh()
+        [pscustomobject]@{
+            Mode = $Mode
+            Renderer = @('Unknown', 'Hardware', 'WARP')[$renderer]
+            FirstPaintMs = ($first - $start) / 10000.0
+            WorkingSetBytes = $process.WorkingSet64
+            CpuMsOverThreeSeconds = ($process.TotalProcessorTime - $cpu).TotalMilliseconds
+        } | Format-List
+    } finally {
+        if (!$process.HasExited) {
+            $null = $process.CloseMainWindow()
+            if (!$process.WaitForExit(5000)) { $process.Kill(); throw 'Benchmark failed to close' }
+        }
+        $process.Dispose()
+    }
+}
+Measure-Desktop '--benchmark-gui'
+Measure-Desktop '--benchmark-warp'
 function Wait-ForControl([int]$Id) {
     for ($i = 0; $i -lt 300; $i++) {
         $p.Refresh()

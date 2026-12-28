@@ -264,7 +264,7 @@ Reserve Change Veil for Overview. Confirm component changes independently in Set
 
 Target one x64 MSVC executable without an external UI runtime. Verify system defaults, Chinese and English, light and dark themes, Per-Monitor V2, keyboard access, high contrast and reduced motion. Preserve Reveal & Shine. Test GPU rendering, WARP fallback, display-paced animation and on-demand idle drawing. Measure GUI-only size ≤ 3 MB, idle working set ≤ 20 MB, near-zero idle CPU and first paint ≤ 300 ms
 
-**Verification pending** — Build from a Visual Studio x64 developer shell as described in the README. Run `./tests/windows/desktop.ps1 path/to/VEIL.exe` on an isolated Windows desktop for a read-only smoke test. The script measures the combined process after collection. Record isolated first paint, idle GUI and GPU fallback separately
+**Verification pending** — Build from a Visual Studio x64 developer shell as described in the README. Run `./tests/windows/desktop.ps1 path/to/VEIL.exe` on an isolated Windows desktop for a read-only smoke test. The script first runs --benchmark-gui and --benchmark-warp with collection and actions disabled. It measures process creation to completion of the first visible parent paint, idle working set and CPU time over three seconds. The forced WARP run checks software presentation. Record a cold launch separately from warm runs. The normal interactive run measures the combined process after collection
 
 ## 11. Test strategy
 
