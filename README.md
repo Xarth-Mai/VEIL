@@ -64,7 +64,8 @@ The desktop UI is **Dark Mode only** (Light Mode is permanently excluded, with n
 
 | Document | Description |
 | --- | --- |
-| [Product specification](docs/SPEC.md) | Requirements, Consumer Software Compatibility, architecture, deployment and acceptance criteria |
+| [Product specification](docs/SPEC.md) | Requirements, enterprise scope, gaming exclusion, architecture and acceptance criteria |
+| [Development handbook](docs/DEVELOPMENT.md) | Implementation contracts, architecture, milestones, test cases and release gates |
 | [Brand identity](docs/BRAND.md) | Quiet Precision language, logo, palette and product voice |
 | [Design system](docs/DESIGN.md) | Dark Mode only tokens, layout principles and static UI preview |
 | [Motion specification](docs/MOTION.md) | **Reveal & Shine** launch sequence, timing tokens, Reduced Motion and [SVG preview](assets/motion/reveal-and-shine.svg) |
@@ -74,7 +75,7 @@ The desktop UI is **Dark Mode only** (Light Mode is permanently excluded, with n
 
 VEIL is shared as an independent open-source project for legitimate, explicitly authorized enterprise-owned environments (asset management, privacy research, and controlled testing). It must **not** be used alongside games (including normal gameplay), for anti-cheat bypass, ban evasion, service-rule circumvention, or unauthorized modification of devices or third-party systems.
 
-You are responsible for obtaining explicit authorization, backing up before changes, operating in controlled isolated environments, and complying with applicable laws, licenses, and policies. Do not disable security protections; if anomalies occur, stop and recover through normal vendor support or enterprise IT. No game support, evasion guidance, or compatibility/safety/non-detection guarantee is provided.
+You are responsible for obtaining explicit authorization, backing up before changes, operating in controlled isolated environments, and complying with applicable laws, licenses, and policies. Do not disable security protections; if anomalies occur, stop and recover through normal vendor support or enterprise IT. Gaming compatibility is not a development or testing objective. No game support, evasion guidance, or compatibility/safety/non-detection guarantee is provided.
 
 The software is provided **AS IS**, without warranty, in accordance with the [Mozilla Public License 2.0](LICENSE) (Sections 6 and 7). Disclaimers do not exclude statutory liabilities that cannot legally be excluded, and do not substitute for genuine use restrictions. See [Responsible use](docs/RESPONSIBLE-USE.md) for full details.
 
