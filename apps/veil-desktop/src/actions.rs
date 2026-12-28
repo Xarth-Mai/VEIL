@@ -242,19 +242,31 @@ fn shortcut_at(folder: &std::path::Path, action: Option<bool>) -> Result<bool> {
         None => return Ok(exists),
         Some(v) if v == exists => return Ok(exists),
         Some(true) => {
-            let staging = folder.join(format!(".veil-{}", std::process::id()));
+            let staging = folder.join(format!(".veil-{:?}", unsafe { CoCreateGuid()? }));
             fs::create_dir(&staging)?;
             let temp = staging.join("VEIL.lnk");
             let result = (|| -> Result<()> {
                 unsafe {
                     link.SetPath(&HSTRING::from(exe.as_os_str()))?;
                     file.Save(&HSTRING::from(temp.as_os_str()), false)?;
+                    // Publish without overwriting a shortcut created by another process
+                    windows::Win32::Storage::FileSystem::MoveFileW(
+                        &HSTRING::from(temp.as_os_str()),
+                        &HSTRING::from(path.as_os_str()),
+                    )?;
                 }
-                fs::hard_link(&temp, &path)?;
                 Ok(())
             })();
-            let _ = fs::remove_file(temp);
-            let _ = fs::remove_dir(staging);
+            if result.is_err()
+                && let Err(e) = fs::remove_file(temp)
+                && e.kind() != io::ErrorKind::NotFound
+            {
+                return Err(format!(
+                    "Shortcut staging cleanup failed ({e}), install result {result:?}"
+                )
+                .into());
+            }
+            fs::remove_dir(staging)?;
             result?;
         }
         Some(false) => fs::remove_file(path)?,
@@ -272,6 +284,10 @@ fn shortcut_repair_and_removal_are_scoped() -> Result<()> {
     let dir = std::env::temp_dir().join(format!("veil-shortcut-test-{}", std::process::id()));
     fs::create_dir(&dir)?;
     let path = dir.join("VEIL.lnk");
+    let interrupted = dir.join(format!(".veil-{}", std::process::id()));
+    fs::create_dir(&interrupted)?;
+    let leftover = interrupted.join("VEIL.lnk");
+    fs::write(&leftover, b"unrelated")?;
     let run = |action| shortcut_at(&dir, action);
     assert!(!run(None)?);
     assert!(run(Some(true))?);
@@ -288,6 +304,9 @@ fn shortcut_repair_and_removal_are_scoped() -> Result<()> {
     }
     assert_eq!(fs::read(&path)?, b"unrelated");
     fs::remove_file(path)?;
+    assert_eq!(fs::read(&leftover)?, b"unrelated");
+    fs::remove_file(leftover)?;
+    fs::remove_dir(interrupted)?;
     fs::remove_dir(dir)?;
     unsafe { CoUninitialize() };
     Ok(())
