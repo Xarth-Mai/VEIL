@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title desc">
+  <title id="title">VEIL</title>
+  <desc id="desc">Two overlapping ribbons forming a geometric V.</desc>
+  <path d="M12 18 L38 18 L63 82 L37 82 Z" fill="#64748b" opacity=".35"/>
+  <path d="M62 18 L88 18 L63 82 L37 82 Z" fill="#64748b"/>
+</svg>
