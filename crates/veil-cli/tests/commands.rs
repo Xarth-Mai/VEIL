@@ -59,6 +59,14 @@ fn invalid_scopes_and_raw_exports_are_rejected_without_store_access() {
         &["profile", "create", "--scope", ""],
         &["profile", "show", "invalid"],
         &["validate", "bad"],
+        &["profile", "rotate", "bad", "--revision", "1"],
+        &[
+            "profile",
+            "rotate",
+            "0123456789abcdef0123456789abcdef",
+            "--revision",
+            "0",
+        ],
         &["report", "export"],
         &["report", "export", "--raw"],
     ] {
@@ -100,6 +108,16 @@ fn draft_persistence_across_processes() {
     assert!(show.status.success() && show.stdout == first.as_bytes());
     let list = run(&["profile", "list"]);
     assert!(list.status.success() && String::from_utf8_lossy(&list.stdout).contains(id));
+    let rotate = || run(&["profile", "rotate", id, "--revision", "1"]);
+    let rotated = rotate();
+    assert!(rotated.status.success());
+    assert!(String::from_utf8_lossy(&rotated.stdout).ends_with("revision=2\n"));
+    assert!(!rotate().status.success());
+    assert!(run(&["profile", "show", id]).stdout == rotated.stdout);
+    let output = run(&["profile", "list", "--json"]);
+    let summary: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(summary["drafts"][0]["aliases"], 4);
+    assert!(summary["drafts"][0].get("pseudonym").is_none());
     let verify = run(&["validate", id]);
     assert_eq!(verify.status.code(), Some(4));
     assert!(verify.stdout.starts_with(b"Unknown"));

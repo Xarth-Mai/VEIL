@@ -103,7 +103,7 @@ Implementation order: synthetic collectors, one real collector at a time, then a
 
 ## 5. Identity profile lifecycle
 
-**Implemented for drafts** — The local scope is one Windows user on one computer. A generic Credential Manager target named `VEIL.Draft.v1:<label>` contains versioned JSON encoded with Serde. The system RNG supplies independent 128-bit management and pseudonym values. A non-shared lock file under Local AppData serializes VEIL writers. Busy or inaccessible storage returns an error. Invalid records block creation. The limit is 256 drafts. The zeroize crate clears temporary secret buffers
+**Implemented for drafts** — The local scope is one Windows user on one computer. A generic Credential Manager target named `VEIL.Draft.v1:<label>` contains versioned JSON encoded with Serde. The system RNG supplies a stable 128-bit management ID and four independent 128-bit application aliases for system, storage, network and display. Existing v1 records stay unchanged until explicit rotation writes schema v2 under the same credential target. A non-shared lock file under Local AppData serializes VEIL writers. Busy or inaccessible storage returns an error. Invalid records block creation. The limit is 256 drafts. The zeroize crate clears temporary secret buffers
 
 **Trust boundary** — Treat other processes running as the same user as able to read or change these drafts. The label and management ID are non-secret metadata. Deleting the credential loses the draft. Enrollment, migration, backup, retirement and application access remain pending. Neither an application identity nor a physical asset binding can be inferred from a label
 
@@ -158,14 +158,15 @@ veil doctor
 Implemented draft and reporting commands:
 
 ```text
-veil profile list
+veil profile list [--json]
+veil profile rotate <id> --revision <number>
 veil profile create --scope <label>
 veil profile show <profile-id>
 veil validate <profile-id>
 veil report export --redacted [--json]
 ```
 
-Scope labels contain 1–64 lowercase ASCII letters, digits, periods, underscores or hyphens and start with a letter or digit. Only explicit creation persists a draft. List and show expose management IDs and revisions. Validation of an existing draft returns Unknown (exit 4). Redacted export writes the same diagnostic summary as doctor to stdout without accessing the vault. Storage errors return exit 1
+Scope labels contain 1–64 lowercase ASCII letters, digits, periods, underscores or hyphens and start with a letter or digit. Creation and rotation acquire the same lock. Rotation validates the selected management ID and revision and replaces all four aliases with one credential write. No previous set is retained. List and show expose management IDs and revisions. Local JSON listing additionally returns the scope label and alias count. Reports never include this metadata. Validation of an existing draft returns Unknown (exit 4). Redacted export writes the same diagnostic summary as doctor to stdout without accessing the vault. Storage errors return exit 1
 
 **M3 local read contract** — The desktop launches the adjacent CLI as the current user with fixed arguments `report export --redacted --json`. The version 1 response contains `schema_version`, `captured_at_unix` in UTC seconds and `observations` with field, source, freshness, status and nullable value. The response omits device references, scope, capture ID, physical identifiers and pseudonyms. A partial report remains readable with exit 4. No privileged service or external identity grant is involved
 

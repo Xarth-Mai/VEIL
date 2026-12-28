@@ -51,7 +51,9 @@ Use `veil report export --redacted` to write the diagnostic summary to standard 
 
 ### Local drafts
 
-Only `veil profile create --scope <label>` writes a draft. Supply a non-sensitive, approved scope label. Windows Credential Manager stores a draft for the current user on this computer. Repeating the command returns the existing management ID. The label is visible in the credential target. Never use a hardware identifier or secret as a label
+Use `veil profile create --scope <label>` to create a draft. Supply a non-sensitive, approved scope label. Windows Credential Manager stores a draft for the current user on this computer. Repeating the command returns the existing management ID. The label is visible in the credential target. Never use a hardware identifier or secret as a label
+
+To replace the complete draft set, run `veil profile rotate <id> --revision <current-revision>`. This replaces all four random application aliases (system, storage, network and display) in one credential and increments the revision. The old set is not retained. A stale revision is rejected. Inventory refresh, program restart and repeat creation never rotate the set
 
 Use `veil profile list` and `veil profile show <id>` to inspect management IDs and revisions. The CLI never prints the application pseudonym. `veil validate <id>` reports `Unknown` and exits with code 4 for drafts. No application receives an identity
 

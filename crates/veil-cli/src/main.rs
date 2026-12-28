@@ -13,14 +13,20 @@ use veil_platform::{
 
 const USAGE: &str =
     "Usage: veil inventory | environment | doctor | report export --redacted [--json]
-       veil profile list | profile create --scope <scope> | profile show <id> | validate <id>";
+       veil profile list [--json] | profile create --scope <scope> | profile show <id> | validate <id>
+       veil profile rotate <id> --revision <number>";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
     ExitCode::from(2)
 }
 
-fn profile(request: Request<'_>, validate: bool) -> ExitCode {
+enum Output {
+    Text,
+    Json,
+    Validation,
+}
+fn profile(request: Request<'_>, mode: Output) -> ExitCode {
     let records = match profiles::execute(request) {
         Ok(rows) => rows,
         Err(Error::InvalidInput) => return usage(),
@@ -34,7 +40,16 @@ fn profile(request: Request<'_>, validate: bool) -> ExitCode {
         }
     };
     let mut out = io::stdout().lock();
-    if validate {
+    if matches!(mode, Output::Json) {
+        let profiles: Vec<_> = records.iter().map(|s|serde_json::json!({"id":s.id,"scope":s.scope,"revision":s.revision,"aliases":s.aliases})).collect();
+        let body = serde_json::json!({"schema_version":1,"drafts":profiles});
+        return if serde_json::to_writer(&mut out, &body).is_ok() && out.flush().is_ok() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+    if matches!(mode, Output::Validation) {
         return match writeln!(out, "Unknown (draft; no authorized application evidence)") {
             Ok(()) => ExitCode::from(4),
             Err(_) => ExitCode::FAILURE,
@@ -59,10 +74,19 @@ fn main() -> ExitCode {
         ["doctor"]
         | ["report", "export", "--redacted"]
         | ["report", "export", "--redacted", "--json"] => Report::Doctor,
-        ["profile", "list"] => return profile(Request::List, false),
-        ["profile", "create", "--scope", scope] => return profile(Request::Create(scope), false),
-        ["profile", "show", id] => return profile(Request::Show(id), false),
-        ["validate", id] => return profile(Request::Show(id), true),
+        ["profile", "list", "--json"] => return profile(Request::List, Output::Json),
+        ["profile", "rotate", id, "--revision", revision] => {
+            let Ok(number) = revision.parse::<u64>() else {
+                return usage();
+            };
+            return profile(Request::Rotate(id, number), Output::Text);
+        }
+        ["profile", "list"] => return profile(Request::List, Output::Text),
+        ["profile", "create", "--scope", scope] => {
+            return profile(Request::Create(scope), Output::Text);
+        }
+        ["profile", "show", id] => return profile(Request::Show(id), Output::Text),
+        ["validate", id] => return profile(Request::Show(id), Output::Validation),
         ["--help" | "-h"] => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

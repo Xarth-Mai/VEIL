@@ -51,7 +51,7 @@ fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain([0]).collect()
 }
 
-fn read_all() -> Result<Vec<(String, Summary)>, Error> {
+fn read_all() -> Result<Vec<Draft>, Error> {
     let filter = wide(&format!("{PREFIX}*"));
     let mut count = 0;
     let mut ptr = null_mut();
@@ -65,7 +65,7 @@ fn read_all() -> Result<Vec<(String, Summary)>, Error> {
                 Err(Error::Unavailable)
             };
         }
-        let result = if count as usize > super::LIMIT {
+        let result = if count as usize > super::record::LIMIT {
             Err(Error::Limit)
         } else if ptr.is_null() || count == 0 {
             Err(Error::InvalidRecord)
@@ -90,7 +90,7 @@ fn read_all() -> Result<Vec<(String, Summary)>, Error> {
                     let scope = name.strip_prefix(PREFIX).ok_or(Error::InvalidRecord)?;
                     let data =
                         slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize);
-                    Ok((scope.to_owned(), Draft::decode(scope, data)?))
+                    Draft::decode(scope, data)
                 })
                 .collect()
         };
@@ -99,43 +99,52 @@ fn read_all() -> Result<Vec<(String, Summary)>, Error> {
     }
 }
 
+fn random() -> Result<Zeroizing<[u8; 80]>, Error> {
+    let mut random = Zeroizing::new([0; 80]);
+    // SAFETY: the system RNG fills exactly the provided writable array
+    if unsafe {
+        BCryptGenRandom(
+            null_mut(),
+            random.as_mut_ptr(),
+            random.len() as u32,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    } < 0
+    {
+        return Err(Error::Unavailable);
+    }
+    Ok(random)
+}
+
+fn save(draft: &Draft) -> Result<(), Error> {
+    let scope = &draft.scope_id;
+    let mut data = draft.encode()?;
+    if data.len() > CRED_MAX_CREDENTIAL_BLOB_SIZE as usize {
+        return Err(Error::Limit);
+    }
+    let mut target = wide(&format!("{PREFIX}{scope}"));
+    let credential = CREDENTIALW {
+        Type: CRED_TYPE_GENERIC,
+        TargetName: target.as_mut_ptr(),
+        Persist: CRED_PERSIST_LOCAL_MACHINE,
+        CredentialBlob: data.as_mut_ptr(),
+        CredentialBlobSize: data.len() as u32,
+        ..Default::default()
+    };
+    // SAFETY: target and blob remain valid through the synchronous write
+    if unsafe { CredWriteW(&credential, 0) } == 0 {
+        return Err(Error::Unavailable);
+    }
+    Ok(())
+}
+
 pub(super) fn execute(request: Request<'_>) -> Result<Vec<Summary>, Error> {
-    let _lock = matches!(request, Request::Create(_))
+    let _lock = matches!(request, Request::Create(_) | Request::Rotate(..))
         .then(writer_lock)
         .transpose()?;
-    super::resolve(request, read_all()?, |scope| {
-        let mut random = Zeroizing::new([0; 32]);
-        // SAFETY: the system RNG fills exactly the provided writable array
-        if unsafe {
-            BCryptGenRandom(
-                null_mut(),
-                random.as_mut_ptr(),
-                32,
-                BCRYPT_USE_SYSTEM_PREFERRED_RNG,
-            )
-        } < 0
-        {
-            return Err(Error::Unavailable);
-        }
-        let now = UNIX_EPOCH
-            .elapsed()
-            .map_err(|_| Error::Unavailable)?
-            .as_secs();
-        let mut data = Draft::new(scope, &random, now).encode()?;
-        let summary = Draft::decode(scope, &data)?;
-        let mut target = wide(&format!("{PREFIX}{scope}"));
-        let credential = CREDENTIALW {
-            Type: CRED_TYPE_GENERIC,
-            TargetName: target.as_mut_ptr(),
-            Persist: CRED_PERSIST_LOCAL_MACHINE,
-            CredentialBlob: data.as_mut_ptr(),
-            CredentialBlobSize: data.len() as u32,
-            ..Default::default()
-        };
-        // SAFETY: target and blob remain valid through the synchronous write
-        if unsafe { CredWriteW(&credential, 0) } == 0 {
-            return Err(Error::Unavailable);
-        }
-        Ok(summary)
-    })
+    let now = UNIX_EPOCH
+        .elapsed()
+        .map_err(|_| Error::Unavailable)?
+        .as_secs();
+    super::record::resolve(request, read_all()?, random, now, save)
 }
