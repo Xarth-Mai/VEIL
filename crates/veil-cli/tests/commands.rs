@@ -1,0 +1,81 @@
+use std::process::{Command, Output};
+
+fn run(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_veil"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn rejects_unimplemented_commands_and_extra_arguments_before_collection() {
+    for args in [&[][..], &["profile"], &["inventory", "--raw"]] {
+        let output = run(args);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+    }
+    assert!(run(&["--help"]).status.success());
+}
+
+#[test]
+fn reports_are_scoped_to_command_and_platform() {
+    for command in ["inventory", "environment", "doctor"] {
+        let output = run(&[command]);
+        if cfg!(all(windows, target_arch = "x86_64")) {
+            assert!(matches!(output.status.code(), Some(0 | 4)));
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert!(text.contains("windows.build = "));
+            assert_eq!(
+                text.contains("network.interface = "),
+                command != "environment"
+            );
+            assert_eq!(text.contains("pnp.diskdrive = "), command != "environment");
+            assert_eq!(text.contains("sleep.s3 = "), command != "inventory");
+            assert_eq!(
+                text.contains("cpu.logical_active = "),
+                command != "environment"
+            );
+            assert_eq!(text.contains("Fresh results:"), command == "doctor");
+            if command != "environment" {
+                assert!(
+                    text.lines()
+                        .any(|line| line.starts_with("cpu.logical_active = ")
+                            && !line.contains("Unknown"))
+                );
+            }
+        } else {
+            assert_eq!(output.status.code(), Some(3));
+            assert!(output.stdout.is_empty());
+            assert!(String::from_utf8_lossy(&output.stderr).contains("Unsupported"));
+        }
+    }
+}
+
+#[test]
+fn invalid_scopes_and_raw_exports_are_rejected_without_store_access() {
+    for args in [
+        &["profile", "create", "--scope", "../unsafe"][..],
+        &["profile", "create", "--scope", "Tenant"],
+        &["profile", "create", "--scope", ""],
+        &["profile", "show", "invalid"],
+        &["validate", "bad"],
+        &["report", "export"],
+        &["report", "export", "--raw"],
+    ] {
+        let result = run(args);
+        assert_eq!(result.status.code(), Some(2));
+        assert!(result.stdout.is_empty());
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("unsafe"));
+    }
+}
+
+#[test]
+fn redacted_export_uses_the_read_only_report_path() {
+    let output = run(&["report", "export", "--redacted"]);
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        assert!(matches!(output.status.code(), Some(0 | 4)));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("Fresh results:"));
+    } else {
+        assert_eq!(output.status.code(), Some(3));
+    }
+}
