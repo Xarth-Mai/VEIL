@@ -43,6 +43,8 @@ The Simplified Chinese desktop requires the .NET 10 Desktop Runtime x64. Keep `V
 - **部署与恢复 (Deployment)** — Check MSI registration and collector pairing. Open Windows Programs and Features for maintenance
 - **系统环境 (System)** — Inspect the Windows build and power and virtualization readings. Copy and export include the full redacted inventory and environment, regardless of filters. They never include profile metadata
 
+Use Ctrl+1, Ctrl+2 and Ctrl+3 to switch views, Ctrl+F to focus the filter, Esc to cancel a draft edit and F5 to refresh or cancel collection
+
 ## Run from source
 
 Build the desktop with the .NET 10 SDK and the pinned Rust toolchain on Windows x64

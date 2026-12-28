@@ -30,9 +30,9 @@
           <TextBlock Text="VEIL  ·  0.1.0" Style="{StaticResource Note}"/>
         </StackPanel>
         <StackPanel>
-          <RadioButton Name="Identity" Style="{StaticResource Nav}" Tag="M2 3 H22 V21 H2 Z M6 9 A2 2 0 1 0 10 9 A2 2 0 1 0 6 9 M5 17 Q8 11 11 17 M14 9 H19 M14 14 H19" Content="身份管理" Checked="Navigate" IsChecked="True"/>
-          <RadioButton Name="Deployment" Style="{StaticResource Nav}" Tag="M2 7 L12 2 L22 7 V17 L12 22 L2 17 Z M2 7 L12 12 L22 7 M12 12 V22 M7 4.5 L17 9.5" Content="部署与恢复" Checked="Navigate"/>
-          <RadioButton Name="SystemPage" Style="{StaticResource Nav}" Tag="M2 3 H22 V17 H2 Z M12 17 V21 M7 21 H17" Content="系统环境" Checked="Navigate"/>
+          <RadioButton Name="Identity" ToolTip="Ctrl+1" AutomationProperties.AcceleratorKey="Ctrl+1" Style="{StaticResource Nav}" Tag="M2 3 H22 V21 H2 Z M6 9 A2 2 0 1 0 10 9 A2 2 0 1 0 6 9 M5 17 Q8 11 11 17 M14 9 H19 M14 14 H19" Content="身份管理" Checked="Navigate" IsChecked="True"/>
+          <RadioButton Name="Deployment" ToolTip="Ctrl+2" AutomationProperties.AcceleratorKey="Ctrl+2" Style="{StaticResource Nav}" Tag="M2 7 L12 2 L22 7 V17 L12 22 L2 17 Z M2 7 L12 12 L22 7 M12 12 V22 M7 4.5 L17 9.5" Content="部署与恢复" Checked="Navigate"/>
+          <RadioButton Name="SystemPage" ToolTip="Ctrl+3" AutomationProperties.AcceleratorKey="Ctrl+3" Style="{StaticResource Nav}" Tag="M2 3 H22 V17 H2 Z M12 17 V21 M7 21 H17" Content="系统环境" Checked="Navigate"/>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -42,7 +42,7 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Name="Copy" Content="复制摘要" Margin="0,0,8,0" Click="CopySummary" IsEnabled="False"/>
           <Button Name="Export" Content="导出脱敏报告" Margin="0,0,8,0" Click="ExportReport" IsEnabled="False"/>
-          <Button Name="Refresh" Content="重新采集" Click="RefreshClick" ToolTip="重新读取系统信息，不更换身份 (F5)"/>
+          <Button Name="Refresh" AutomationProperties.AcceleratorKey="F5" Content="重新采集" Click="RefreshClick" ToolTip="重新读取系统信息，不更换身份 (F5)"/>
         </StackPanel>
         <TextBlock Name="TitleText" Text="身份管理" FontSize="24" FontWeight="SemiBold"/>
       </DockPanel>
@@ -73,7 +73,7 @@
           </Border>
           <StackPanel Name="InventoryPanel">
             <DockPanel Margin="0,0,0,12">
-              <TextBox Name="Filter" DockPanel.Dock="Right" Width="168" Padding="8,4" TextChanged="FilterChanged" AutomationProperties.Name="筛选字段或来源" ToolTip="筛选字段或来源"/>
+              <TextBox Name="Filter" DockPanel.Dock="Right" Width="168" Padding="8,4" TextChanged="FilterChanged" AutomationProperties.Name="筛选字段或来源" ToolTip="筛选字段或来源 (Ctrl+F)" AutomationProperties.AcceleratorKey="Ctrl+F"/>
               <TextBlock DockPanel.Dock="Right" Text="筛选" VerticalAlignment="Center" Margin="8,0" Style="{StaticResource Note}"/>
               <CheckBox Name="Problems" DockPanel.Dock="Right" Content="只看异常" VerticalAlignment="Center" Click="FilterChanged"/>
               <TextBlock Name="ListTitle" Text="硬件状态" Style="{StaticResource Heading}" VerticalAlignment="Center"/>

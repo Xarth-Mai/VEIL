@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../fixtures/report.json" CopyToOutputDirectory="PreserveNewest" Link="report.json"/>
+    <None Include="../../apps/veil-desktop/App.xaml" CopyToOutputDirectory="PreserveNewest" Link="Palette.xaml"/>
     <Compile Include="../../apps/veil-desktop/Contracts.cs" Link="Contracts.cs"/>
   </ItemGroup>
 </Project>

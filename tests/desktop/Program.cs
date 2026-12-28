@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Xml.Linq;
 using Veil;
 
 static void Check(bool condition)
@@ -14,6 +15,29 @@ static void Reject(Action parse)
     try { parse(); }
     catch (Exception e) when (e is InvalidDataException or JsonException) { return; }
     throw new Exception("Invalid response accepted");
+}
+
+static double Luminance(string hex)
+{
+    var rgb = Convert.FromHexString(hex.TrimStart('#'));
+    double Linear(byte channel)
+    {
+        double value = channel / 255.0;
+        return value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
+    }
+    return .2126 * Linear(rgb[0]) + .7152 * Linear(rgb[1]) + .0722 * Linear(rgb[2]);
+}
+
+var palette = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Palette.xaml"))
+    .Descendants().Where(node => node.Name.LocalName == "SolidColorBrush")
+    .ToDictionary(node => node.Attributes().Single(a => a.Name.LocalName == "Key").Value,
+        node => node.Attribute("Color")!.Value);
+foreach (string text in new[] { "Ink", "Muted" })
+foreach (string background in new[] { "CanvasBrush", "Surface" })
+{
+    double ratio = (Luminance(palette[text]) + .05) / (Luminance(palette[background]) + .05);
+    Check(ratio >= 4.5);
+    Console.WriteLine($"{text} on {background}: {ratio:F2}");
 }
 
 var sample = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "report.json"));

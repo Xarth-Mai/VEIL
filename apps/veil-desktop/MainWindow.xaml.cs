@@ -32,8 +32,26 @@ public partial class MainWindow : Window
         InitializeComponent();
         PreviewKeyDown += (_, e) =>
         {
+            if (e.IsRepeat) return;
             if (e.Key == Key.F5 && Refresh.IsEnabled) RefreshClick(this, e);
-            if (e.Key == Key.Escape && Edit.IsVisible && !busy) CancelEdit(this, e);
+            else if (e.Key == Key.Escape && Edit.IsVisible && !busy) CancelEdit(this, e);
+            else if (Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                if (e.Key == Key.F && Filter.IsVisible)
+                {
+                    Filter.Focus();
+                    Filter.SelectAll();
+                }
+                else
+                {
+                    var tab = e.Key switch { Key.D1 => Identity, Key.D2 => Deployment, Key.D3 => SystemPage, _ => null };
+                    if (tab == null) return;
+                    tab.IsChecked = true;
+                    tab.Focus();
+                }
+            }
+            else return;
+            e.Handled = true;
         };
     }
 
