@@ -315,6 +315,10 @@ Every change includes relevant tests, updates to affected contracts, and a redac
 
 For each candidate use a new evidence register alongside the build artifacts. Record the revision, SHA-256 digests, architecture, OS build, reviewer, test ID, result and redacted evidence location. Use Pass, Fail, NotRun or Blocked. A revision increment alone does not demonstrate application delivery. Never mark missing evidence as Pass
 
+At the exact source revision, run `python tests/acceptance.py init target/VEIL.exe target/acceptance.json` once per candidate and Windows build. CI supplies a blank register with its executable. Keep completed copies outside the build tree. Supply redacted evidence references, reviewer names and the authorization reference. Use GUI-only measurements for the two numeric budgets. Include CPU, WARP and accessibility evidence under T13
+
+Run `python tests/acceptance.py check target/VEIL.exe target/acceptance.json` from the same revision. A nonzero exit blocks qualification. A complete register still needs independent review of its evidence, build provenance and signing. The tool checks the file digest and recorded revision but cannot establish that the binary came from the checkout
+
 ### Operator recovery
 
 1. Verify the enterprise source and candidate identity before opening a package. Unsigned development packages remain restricted to disposable authorized test machines. Preserve the original executable and record the existing non-secret profile revision
