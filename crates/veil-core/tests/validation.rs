@@ -145,7 +145,7 @@ fn inactive_wrong_scope_and_wrong_revision_expose_no_evidence() {
 }
 
 #[test]
-fn partial_support_preserves_mismatch_but_cannot_prove_consistency() {
+fn explicitly_unsupported_methods_do_not_vote() {
     let mut data = snapshot(vec![
         reading("a", "sample"),
         Observation {
@@ -154,7 +154,7 @@ fn partial_support_preserves_mismatch_but_cannot_prove_consistency() {
         },
     ]);
     let check = |s: &Snapshot| profile().validate_mapping("app", 2, "device", "id", s);
-    assert_eq!(check(&data).status, Unknown);
+    assert_eq!(check(&data).status, Consistent);
     data.observations[0] = reading("a", "different");
     assert_eq!(check(&data).status, Mismatch);
     data.schema_version = 2;

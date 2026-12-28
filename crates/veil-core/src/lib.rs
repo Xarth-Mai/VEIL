@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use std::time::SystemTime;
+pub mod comparison;
 mod validation;
 
 pub struct Snapshot {

@@ -119,7 +119,7 @@ Store the protected mapping separately from ordinary configuration. Use Windows-
 
 ## 6. Consistency and privacy assessment
 
-**Implemented in core** — `Profile::validate_mapping` compares a single active mapping against a supplied snapshot after the caller has authorized access. A fresh disagreement takes precedence over incomplete readings. Duplicate sources, stale values and partial support prevent a successful match. Evidence references use the capture ID and observation index within that snapshot only
+**Implemented in core** — `Profile::validate_mapping` compares a single active mapping against a supplied snapshot after the caller has authorized access. A fresh disagreement takes precedence over incomplete readings. Duplicate sources, stale values and failed reads prevent a successful match. Explicitly unsupported methods abstain. An empty set of applicable methods never passes. Evidence references use the capture ID and observation index within that snapshot only
 
 **Planned** — Active mapping storage, enrollment and independent application observations remain pending. Synthetic comparisons do not establish privacy coverage
 

@@ -51,8 +51,8 @@ impl Profile {
 
         let mut sources = HashSet::new();
         let mut incomplete = false;
-        let mut mismatch = false;
-        let mut unsupported = 0;
+        use crate::comparison::{Check, aggregate};
+        let mut checks = Vec::new();
         for (index, item) in snapshot.observations.iter().enumerate() {
             if item.semantic != Semantic::ApplicationPseudonym
                 || item.scope != scope
@@ -71,24 +71,21 @@ impl Profile {
             if !sources.insert(&item.source) {
                 incomplete = true;
             }
-            match &item.value_state {
-                ValueState::Present(value) if !value.trim().is_empty() => {
-                    mismatch |= value != &mapping.pseudonym;
-                }
-                ValueState::Unsupported => unsupported += 1,
-                _ => incomplete = true,
-            }
+            checks.push(match &item.value_state {
+                ValueState::Present(value) if value == &mapping.pseudonym => Check::Match,
+                ValueState::Present(value) if !value.trim().is_empty() => Check::Mismatch,
+                ValueState::Unsupported => Check::Unsupported,
+                _ => Check::Incomplete,
+            });
         }
-        let (status, reason) = if mismatch {
-            (Mismatch, "value_mismatch")
-        } else if incomplete || sources.is_empty() {
-            (Unknown, "incomplete_evidence")
-        } else if unsupported == sources.len() {
-            (Unsupported, "unsupported_observation")
-        } else if unsupported > 0 {
-            (Unknown, "partial_support")
-        } else {
-            (Consistent, "fresh_match")
+        if incomplete || checks.is_empty() {
+            checks.push(Check::Incomplete)
+        }
+        let (status, reason) = match aggregate(checks) {
+            Check::Mismatch => (Mismatch, "value_mismatch"),
+            Check::Unsupported => (Unsupported, "unsupported_observation"),
+            Check::Match => (Consistent, "fresh_match"),
+            _ => (Unknown, "incomplete_evidence"),
         };
         result.status = status;
         result.reason_code = reason.into();
