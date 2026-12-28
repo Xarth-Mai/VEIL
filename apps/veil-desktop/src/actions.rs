@@ -153,17 +153,29 @@ fn programs() -> Result<PathBuf> {
     }
 }
 pub fn shortcut(action: Option<bool>) -> Result<bool> {
-    let folder = programs()?;
+    shortcut_at(&programs()?, action)
+}
+fn shortcut_at(folder: &std::path::Path, action: Option<bool>) -> Result<bool> {
     let path = folder.join("VEIL.lnk");
     let exe = std::env::current_exe()?;
     let link: IShellLinkW = unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)? };
     let file: IPersistFile = link.cast()?;
-    let exists = path.try_exists()?;
+    let exists = match fs::symlink_metadata(&path) {
+        Ok(meta) if meta.is_file() => true,
+        Ok(_) => return Err("Unexpected shortcut file type".into()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.into()),
+    };
     if exists {
         let mut target = [0u16; 32768];
         unsafe {
             file.Load(&HSTRING::from(path.as_os_str()), STGM_READ)?;
             link.GetPath(&mut target, null_mut(), SLGP_RAWPATH.0 as u32)?;
+            let mut args = [0u16; 256];
+            link.GetArguments(&mut args)?;
+            if args[0] != 0 {
+                return Err("Unexpected shortcut arguments".into());
+            }
         }
         let len = target.iter().position(|v| *v == 0).ok_or("Invalid link")?;
         if std::path::Path::new(&String::from_utf16(&target[..len])?) != exe {
@@ -172,7 +184,7 @@ pub fn shortcut(action: Option<bool>) -> Result<bool> {
     }
     match action {
         None => return Ok(exists),
-        Some(v) if v == exists => return Err("Shortcut changed".into()),
+        Some(v) if v == exists => return Ok(exists),
         Some(true) => {
             let staging = folder.join(format!(".veil-{}", std::process::id()));
             fs::create_dir(&staging)?;
@@ -191,9 +203,36 @@ pub fn shortcut(action: Option<bool>) -> Result<bool> {
         }
         Some(false) => fs::remove_file(path)?,
     }
-    let actual = shortcut(None)?;
+    let actual = shortcut_at(folder, None)?;
     if Some(actual) != action {
         return Err("Shortcut verification failed".into());
     }
     Ok(actual)
+}
+
+#[test]
+fn shortcut_repair_and_removal_are_scoped() -> Result<()> {
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok()? };
+    let dir = std::env::temp_dir().join(format!("veil-shortcut-test-{}", std::process::id()));
+    fs::create_dir(&dir)?;
+    let path = dir.join("VEIL.lnk");
+    let run = |action| shortcut_at(&dir, action);
+    assert!(!run(None)?);
+    assert!(run(Some(true))?);
+    let original = fs::read(&path)?;
+    assert!(run(Some(true))?);
+    assert_eq!(fs::read(&path)?, original);
+    fs::remove_file(&path)?;
+    assert!(run(Some(true))?);
+    assert!(!run(Some(false))?);
+    assert!(!run(Some(false))?);
+    fs::write(&path, b"unrelated")?;
+    for action in [None, Some(true), Some(false)] {
+        assert!(run(action).is_err());
+    }
+    assert_eq!(fs::read(&path)?, b"unrelated");
+    fs::remove_file(path)?;
+    fs::remove_dir(dir)?;
+    unsafe { CoUninitialize() };
+    Ok(())
 }

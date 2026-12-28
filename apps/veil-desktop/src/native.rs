@@ -29,6 +29,7 @@ const PANEL: usize = 12;
 const CHANGE: usize = 17;
 const APPLY: usize = 18;
 const RESTORE: usize = 19;
+const INSPECT: usize = 49;
 const INSTALL: usize = 20;
 const REMOVE: usize = 21;
 const PREFS: [*const u16; 3] = [w!("Language"), w!("Appearance"), w!("Motion")];
@@ -58,6 +59,7 @@ fn work(id: usize) -> Outcome {
     let mut installed = None;
     let mut capture = None;
     let error = match id {
+        INSPECT => shortcut(None).map(|v| installed = Some(v)),
         CHANGE => change(),
         INSTALL | REMOVE => shortcut(Some(id == INSTALL)).map(|v| installed = Some(v)),
         APPLY | RESTORE => adjust(id == APPLY),
@@ -293,7 +295,7 @@ impl App {
                 CHANGE => "正在换面纱…|Changing veil…",
                 INSTALL => "正在安装…|Installing…",
                 REMOVE => "正在卸载…|Uninstalling…",
-                14 => "正在检查…|Checking…",
+                14 | INSPECT => "正在检查…|Checking…",
                 APPLY => "正在调整…|Adjusting…",
                 RESTORE => "正在恢复…|Restoring…",
                 _ => "正在读取…|Reading…",
@@ -313,7 +315,7 @@ impl App {
             self.notice = tr(self.zh, "操作失败，请重试|Operation failed. Try again").into();
             return;
         };
-        if matches!(id, 0 | INSTALL | REMOVE) {
+        if matches!(id, 0 | INSTALL | REMOVE | INSPECT) {
             self.installed = result.installed
         }
         if let Some(c) = result.capture {
@@ -377,7 +379,7 @@ impl App {
                     REMOVE => "已卸载|Uninstalled",
                     APPLY => "已重新检查调整结果|Adjustments checked",
                     RESTORE => "已恢复|Restored",
-                    14 => "检查完成|Check complete",
+                    14 | INSPECT => "检查完成|Check complete",
                     _ => "",
                 },
             )
@@ -631,6 +633,7 @@ impl App {
                         tr(zh, state)
                     ),
                 );
+                self.button(INSPECT, w - 408, 128, 136, "重新检查|Check Again", free);
                 self.button(
                     INSTALL,
                     w - 264,
@@ -918,7 +921,7 @@ impl App {
                 self.query = String::from_utf16_lossy(&buf[..len as usize]).to_lowercase();
                 self.detail.clear();
             }
-            13 | 14 => {
+            13 | 14 | INSPECT => {
                 self.detail.clear();
                 self.start(id)
             }
@@ -1366,7 +1369,7 @@ pub fn run() {
             );
             return;
         }
-        for id in (1usize..=4).chain(10..=30).chain(32..=48) {
+        for id in (1usize..=4).chain(10..=30).chain(32..=INSPECT) {
             let (cls, style) = match id {
                 TABLE => (
                     w!("SysListView32"),

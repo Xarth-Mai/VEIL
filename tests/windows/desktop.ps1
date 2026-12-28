@@ -6,6 +6,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class Native {
+  [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr parent);
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr parent, int id);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
@@ -30,6 +31,16 @@ function Invoke-Button([int]$Id) {
 $p = Start-Process $binary.FullName -PassThru
 try {
     $null = Wait-ForControl 17
+    Invoke-Button 17
+    for ($i = 0; $i -lt 100; $i++) {
+        Start-Sleep -Milliseconds 50
+        $dialog = [Native]::GetLastActivePopup($p.MainWindowHandle)
+        if ($dialog -ne $p.MainWindowHandle -and [Native]::IsWindowVisible($dialog)) { break }
+    }
+    if ($dialog -eq $p.MainWindowHandle -or ![Native]::IsWindowVisible($dialog)) { throw 'Missing confirmation' }
+    if (![Native]::PostMessageW($dialog, 0x10, 0, 0)) { throw 'Cancel failed' }
+    for ($i = 0; $i -lt 100 -and [Native]::IsWindowVisible($dialog); $i++) { Start-Sleep -Milliseconds 50 }
+    if ([Native]::IsWindowVisible($dialog)) { throw 'Confirmation remained open' }
     $table = Wait-ForControl 10
     $keys = [Native]::SendMessageW($table, 0x1004, 0, 0).ToInt32()
     Invoke-Button 15

@@ -233,7 +233,7 @@ The requested estate description lists VBS, HVCI and Hyper-V as disabled and VT-
 
 ## 9. Deployment and recovery
 
-**Implemented** — One x64 executable with embedded icon and manifest. Settings registers a per-user Start menu link to the current file and refuses to remove links pointing elsewhere. Preserve the configuration on uninstall
+**Implemented** — One x64 executable with embedded icon and manifest. Settings rechecks the per-user Start menu link and can reinstall a missing link. Repeat operations preserve an existing matching state. Refuse unexpected file types, arguments or targets. Preserve the configuration on uninstall
 
 **Planned** — Enterprise maintenance and interrupted operation recovery remain release gates
 
