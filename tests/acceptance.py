@@ -33,7 +33,7 @@ def template(identity):
     return dict(candidate=identity, windows_build=None, edition='', authorization='',
                 exposure={category: {observer: dict(result='NotRun', evidence='')
                                      for observer in OBSERVERS} for category in CATEGORIES},
-                gui=dict(first_paint_ms=None, idle_working_set_bytes=None),
+                gui=None,
                 tests={key: dict(result='NotRun', reviewer='', evidence='') for key in CASES})
 
 
@@ -88,10 +88,25 @@ def blockers(record, identity):
         if not present(record.get(key)):
             errors.append('Missing ' + key)
     gui = record.get('gui')
-    for key, limit in [('first_paint_ms', 300), ('idle_working_set_bytes', 20_000_000)]:
-        value = gui.get(key) if isinstance(gui, dict) else None
-        if type(value) not in (int, float) or not 0 < value <= limit:
-            errors.append('Missing or out-of-budget ' + key)
+    if (not isinstance(gui, dict) or gui.get('sha256') != identity['sha256']
+            or type(gui.get('windows_build')) is not int or gui['windows_build'] != build):
+        errors.append('Missing GUI measurements for this executable and Windows build')
+    else:
+        for mode, renderer in [('default', 'Hardware'), ('forced_warp', 'WARP')]:
+            run = gui.get(mode)
+            if not isinstance(run, dict) or run.get('renderer') != renderer:
+                errors.append(f'{mode} requires {renderer} presentation evidence')
+                continue
+            paint = run.get('first_paint_ms')
+            memory = run.get('idle_working_set_bytes')
+            cpu = run.get('idle_cpu_ms_over_3s')
+            if (type(paint) not in (int, float) or not 0 < paint < float('inf')
+                    or mode == 'default' and paint > 300):
+                errors.append(f'{mode} missing or out-of-budget first paint')
+            if type(memory) is not int or memory <= 0 or mode == 'default' and memory > 20_000_000:
+                errors.append(f'{mode} missing or out-of-budget working set')
+            if type(cpu) not in (int, float) or not 0 <= cpu < float('inf'):
+                errors.append(f'{mode} requires an idle CPU measurement')
     errors.extend(exposure_errors(record.get('exposure')))
     tests = record.get('tests')
     expected = [f'T{i:02}' for i in range(1, 15)]

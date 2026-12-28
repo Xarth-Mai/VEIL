@@ -1,6 +1,6 @@
-param([Parameter(Mandatory)] [string] $Executable)
+param([Parameter(Mandatory)] [string] $Executable, [string] $GuiReport)
 $ErrorActionPreference = 'Stop'
-$binary = Get-Item $Executable
+$binary = Get-Item -LiteralPath $Executable
 if ($binary.Length -gt 3000000) { throw 'GUI exceeds 3 MB' }
 Add-Type -TypeDefinition @'
 using System;
@@ -37,12 +37,11 @@ function Measure-Desktop([string]$Mode) {
         Start-Sleep -Seconds 3
         $process.Refresh()
         [pscustomobject]@{
-            Mode = $Mode
-            Renderer = @('Unknown', 'Hardware', 'WARP')[$renderer]
-            FirstPaintMs = ($first - $start) / 10000.0
-            WorkingSetBytes = $process.WorkingSet64
-            CpuMsOverThreeSeconds = ($process.TotalProcessorTime - $cpu).TotalMilliseconds
-        } | Format-List
+            renderer = @('Unknown', 'Hardware', 'WARP')[$renderer]
+            first_paint_ms = ($first - $start) / 10000.0
+            idle_working_set_bytes = $process.WorkingSet64
+            idle_cpu_ms_over_3s = ($process.TotalProcessorTime - $cpu).TotalMilliseconds
+        }
     } finally {
         if (!$process.HasExited) {
             $null = $process.CloseMainWindow()
@@ -51,8 +50,27 @@ function Measure-Desktop([string]$Mode) {
         $process.Dispose()
     }
 }
-Measure-Desktop '--benchmark-gui'
-Measure-Desktop '--benchmark-warp'
+# Keep the candidate stable without reading its contents before cold launch
+$stream = [IO.File]::OpenRead($binary.FullName)
+try {
+    $defaultRun = Measure-Desktop '--benchmark-gui'
+    $warp = Measure-Desktop '--benchmark-warp'
+    if ($GuiReport) {
+        $digest = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+} finally {
+    $stream.Dispose()
+}
+$defaultRun, $warp | Format-Table
+if ($GuiReport) {
+    $report = [ordered]@{
+        sha256 = $digest
+        windows_build = [int](Get-ItemPropertyValue -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name CurrentBuildNumber)
+        default = $defaultRun
+        forced_warp = $warp
+    }
+    $report | ConvertTo-Json -Depth 3 | Out-File -LiteralPath $GuiReport -Encoding utf8 -NoClobber
+}
 function Wait-ForControl([int]$Id) {
     for ($i = 0; $i -lt 300; $i++) {
         $p.Refresh()

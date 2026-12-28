@@ -9,7 +9,11 @@ class Acceptance(unittest.TestCase):
         record = template(identity)
         self.assertTrue(blockers(record, identity))
         record.update(windows_build=22631, edition='Enterprise', authorization='test')
-        record['gui'].update(first_paint_ms=300, idle_working_set_bytes=20_000_000)
+        run = dict(renderer='Hardware', first_paint_ms=300, idle_working_set_bytes=20_000_000,
+                   idle_cpu_ms_over_3s=0)
+        gui = dict(sha256='sample', windows_build=22631, default=run,
+                   forced_warp=dict(run, renderer='WARP'))
+        record['gui'] = gui
         for observers in record['exposure'].values():
             for check in observers.values():
                 check.update(result='Pass', evidence='fixture')
@@ -30,9 +34,14 @@ class Acceptance(unittest.TestCase):
         self.assertTrue(blockers(record, identity))
         record['exposure']['internal_storage']['kernel'] = kernel
         self.assertTrue(blockers(record, dict(identity, sha256='other')))
-        for key, value in [('first_paint_ms', 301), ('idle_working_set_bytes', 20_000_001),
+        for invalid in (None, dict(gui, sha256='other'), dict(gui, windows_build=22632),
+                        dict(gui, forced_warp=run), dict(gui, default=gui['forced_warp']),
+                        dict(gui, forced_warp=dict(gui['forced_warp'], idle_cpu_ms_over_3s=None))):
+            self.assertTrue(blockers(dict(record, gui=invalid), identity))
+        for key, value in [('idle_cpu_ms_over_3s', -1), ('idle_cpu_ms_over_3s', float('inf')),
+                           ('first_paint_ms', 301), ('idle_working_set_bytes', 20_000_001),
                            ('first_paint_ms', True), ('first_paint_ms', float('nan'))]:
-            bad = dict(record, gui=dict(record['gui'], **{key: value}))
+            bad = dict(record, gui=dict(gui, default=dict(run, **{key: value})))
             self.assertTrue(blockers(bad, identity))
         for result in ('NotRun', 'Fail', 'Blocked'):
             record['tests']['T04']['result'] = result
