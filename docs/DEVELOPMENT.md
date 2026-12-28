@@ -162,10 +162,12 @@ veil profile list
 veil profile create --scope <label>
 veil profile show <profile-id>
 veil validate <profile-id>
-veil report export --redacted
+veil report export --redacted [--json]
 ```
 
 Scope labels contain 1–64 lowercase ASCII letters, digits, periods, underscores or hyphens and start with a letter or digit. Only explicit creation persists a draft. List and show expose management IDs and revisions. Validation of an existing draft returns Unknown (exit 4). Redacted export writes the same diagnostic summary as doctor to stdout without accessing the vault. Storage errors return exit 1
+
+**M3 local read contract** — The desktop launches the adjacent CLI as the current user with fixed arguments `report export --redacted --json`. The version 1 response contains `schema_version`, `captured_at_unix` in UTC seconds and `observations` with field, source, freshness, status and nullable value. The response omits device references, scope, capture ID, physical identifiers and pseudonyms. A partial report remains readable with exit 4. No privileged service or external identity grant is involved
 
 When a persistent service is justified, expose only typed operations such as GetInventorySummary, GetScopedIdentity, ValidateProfile and GetOperationStatus. Administrative profile mutation and deployment require independently authorized operations. Resolve the caller's Windows security context on the server; do not trust a caller-provided role or scope. Local-only named pipes must use restrictive access controls, reject remote clients, and enforce per-request authorization. Bound message sizes, request lifetimes and concurrency. Never expose arbitrary command execution, registry write, driver loading or memory access over IPC.
 

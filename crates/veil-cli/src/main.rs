@@ -5,13 +5,14 @@ use std::{
     io::{self, Write},
     process::ExitCode,
 };
-use veil_core::{Freshness, Semantic, Snapshot, ValueState};
+use veil_core::{Freshness, Observation, Semantic, Snapshot, ValueState};
 use veil_platform::{
     Report, collect,
     profiles::{self, Error, Request},
 };
 
-const USAGE: &str = "Usage: veil inventory | environment | doctor | report export --redacted
+const USAGE: &str =
+    "Usage: veil inventory | environment | doctor | report export --redacted [--json]
        veil profile list | profile create --scope <scope> | profile show <id> | validate <id>";
 
 fn usage() -> ExitCode {
@@ -55,7 +56,9 @@ fn main() -> ExitCode {
     let report = match args.as_slice() {
         ["inventory"] => Report::Inventory,
         ["environment"] => Report::Environment,
-        ["doctor"] | ["report", "export", "--redacted"] => Report::Doctor,
+        ["doctor"]
+        | ["report", "export", "--redacted"]
+        | ["report", "export", "--redacted", "--json"] => Report::Doctor,
         ["profile", "list"] => return profile(Request::List, false),
         ["profile", "create", "--scope", scope] => return profile(Request::Create(scope), false),
         ["profile", "show", id] => return profile(Request::Show(id), false),
@@ -70,29 +73,75 @@ fn main() -> ExitCode {
         eprintln!("Unsupported: Windows x64 required");
         return ExitCode::from(3);
     };
-    match render(&snapshot, report, io::stdout().lock()) {
+    let output = io::stdout().lock();
+    let result = if args.last() == Some(&"--json") {
+        export(&snapshot, output)
+    } else {
+        render(&snapshot, report, output)
+    };
+    match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(4),
         Err(_) => ExitCode::FAILURE,
     }
 }
 
+fn reading(item: &Observation) -> (&'static str, Option<&str>) {
+    match &item.value_state {
+        ValueState::Present(_) if item.freshness != Freshness::Fresh => ("Unknown", None),
+        ValueState::Present(value) => match item.semantic {
+            Semantic::Topology | Semantic::Capability | Semantic::RuntimeState => {
+                ("Present", Some(value))
+            }
+            _ => ("Redacted", None),
+        },
+        ValueState::Missing => ("Missing", None),
+        ValueState::Invalid => ("Invalid", None),
+        ValueState::Failed => ("Failed", None),
+        ValueState::AccessDenied => ("AccessDenied", None),
+        ValueState::Unsupported => ("Unsupported", None),
+    }
+}
+
+fn export(snapshot: &Snapshot, mut out: impl Write) -> io::Result<bool> {
+    use serde_json::json;
+    let mut complete = !snapshot.observations.is_empty();
+    let observations: Vec<_> = snapshot
+        .observations
+        .iter()
+        .map(|item| {
+            let (status, value) = reading(item);
+            complete &= matches!(status, "Present" | "Redacted");
+            json!({"field":item.field, "source":item.source, "status":status,
+            "value":value, "freshness":format!("{:?}",item.freshness)})
+        })
+        .collect();
+    let captured = snapshot
+        .captured_at
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?;
+    let report = json!({"schema_version":1,"captured_at_unix":captured.as_secs(),"observations":observations});
+    serde_json::to_writer(&mut out, &report)?;
+    out.flush()?;
+    Ok(complete)
+}
+
 fn render(snapshot: &Snapshot, report: Report, mut out: impl Write) -> io::Result<bool> {
     let mut available = 0;
     for item in &snapshot.observations {
         write!(out, "{} = ", item.field)?;
-        match &item.value_state {
-            ValueState::Present(_) if item.freshness != Freshness::Fresh => write!(out, "Unknown")?,
-            ValueState::Present(value) => {
+        let (status, value) = reading(item);
+        match (status, value) {
+            (_, Some(value)) => {
                 available += 1;
-                match item.semantic {
-                    Semantic::Topology | Semantic::Capability | Semantic::RuntimeState => {
-                        write!(out, "{value}")?
-                    }
-                    _ => write!(out, "<redacted>")?,
-                }
+                write!(out, "{value}")?;
             }
-            state => write!(out, "Unknown ({state:?})")?,
+            ("Redacted", _) => {
+                available += 1;
+                write!(out, "<redacted>")?;
+            }
+            ("Unknown", _) => write!(out, "Unknown")?,
+            _ => write!(out, "Unknown ({status})")?,
         }
         writeln!(out, " [{}; {:?}]", item.source, item.freshness)?;
     }
@@ -128,4 +177,33 @@ fn partial_report_preserves_errors_and_redacts_fresh_and_cached_identifiers() {
             assert!(text.contains("0/3"));
         }
     }
+}
+
+#[test]
+fn json_excludes_identity_and_correlation_data() {
+    let mut snapshot = inventory::partial_snapshot();
+    snapshot.observations[0].freshness = Freshness::Fresh;
+    snapshot.observations[0].device_ref = Some("private-reference".into());
+    snapshot.observations[1].semantic = Semantic::ApplicationPseudonym;
+    snapshot.observations[1].value_state = ValueState::Present("private-alias".into());
+    let mut bytes = Vec::new();
+    assert!(!export(&snapshot, &mut bytes).unwrap());
+    let text = String::from_utf8(bytes).unwrap();
+    for secret in [
+        "synthetic-serial",
+        "private-reference",
+        "private-alias",
+        "capture_id",
+        "device_ref",
+        "scope",
+    ] {
+        assert!(!text.contains(secret));
+    }
+    let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(report["schema_version"], 1);
+    for index in 0..2 {
+        assert_eq!(report["observations"][index]["status"], "Redacted");
+        assert!(report["observations"][index]["value"].is_null());
+    }
+    assert_eq!(report["observations"][2]["status"], "AccessDenied");
 }
