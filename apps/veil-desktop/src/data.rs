@@ -162,6 +162,10 @@ pub fn modules(
             });
         let fields = &mut modules[i].fields;
         let singleton = id != "network.interface";
+        let prior = old
+            .iter()
+            .flat_map(|m| &m.fields)
+            .find(|f| singleton && f.id == id);
         let index = fields
             .iter()
             .position(|f| singleton && f.id == id)
@@ -169,13 +173,8 @@ pub fn modules(
                 let controlled = id == "keyboard.cues" && managed;
                 let original = if controlled {
                     Some("false".into())
-                } else if singleton {
-                    old.iter()
-                        .flat_map(|m| &m.fields)
-                        .find(|f| f.id == id)
-                        .and_then(|f| f.original.clone())
                 } else {
-                    None
+                    prior.and_then(|f| f.original.clone())
                 };
                 fields.push(Field {
                     rule: if matches!(
@@ -201,19 +200,37 @@ pub fn modules(
                 status => Some(format!("{status:?}")),
             }
         };
-        if singleton
-            && fields[index].original.is_none()
-            && !stale
-            && let ValueState::Present(v) = &state
-            && !v.trim().is_empty()
-        {
-            fields[index].original = Some(v.clone());
-        }
-        fields[index].reads.push(ReadResult {
+        let field = &mut fields[index];
+        let mut read = ReadResult {
             method,
             state: Some(state),
             error,
-        });
+            previous_valid: None,
+        };
+        if singleton {
+            match field.check(&read) {
+                Check::Incomplete => {
+                    if let Some(prior) = prior {
+                        let mut same = prior.reads.iter().filter(|r| r.method == read.method);
+                        if let (Some(last), None) = (same.next(), same.next()) {
+                            read.previous_valid = match prior.check(last) {
+                                Check::Match | Check::Mismatch | Check::Unconfigured => {
+                                    last.raw().map(str::to_owned)
+                                }
+                                _ => last.previous_valid.clone(),
+                            };
+                        }
+                    }
+                }
+                Check::Match | Check::Mismatch | Check::Unconfigured
+                    if field.original.is_none() =>
+                {
+                    field.original = read.raw().map(str::to_owned);
+                }
+                _ => {}
+            }
+        }
+        field.reads.push(read);
     };
     let mut observations = snapshot.observations;
     observations.retain(|o| {
@@ -272,6 +289,39 @@ mod tests {
     use super::*;
     use std::time::UNIX_EPOCH;
     use veil_core::*;
+    #[test]
+    fn failed_reads_keep_only_the_last_valid_value_in_diagnostics() {
+        let mut data = vec![];
+        for value in ["bad", "22631", "22632", "invalid", "invalid", "22633"] {
+            data = modules(
+                Snapshot {
+                    schema_version: 1,
+                    capture_id: "x".into(),
+                    captured_at: UNIX_EPOCH,
+                    platform_build: None,
+                    observations: vec![],
+                },
+                std::array::from_fn(|_| ValueState::Present(value.into())),
+                ValueState::Missing,
+                false,
+                &data,
+            );
+            let f = &data[0].fields[0];
+            let view = rows(f, f.summary(), true, true, false);
+            assert_eq!(f.original.as_deref(), (value != "bad").then_some("22631"));
+            assert_eq!(f.reads[0].previous_valid, None);
+            assert_eq!(
+                f.reads[1].previous_valid.as_deref(),
+                (value == "invalid").then_some("22632")
+            );
+            if value == "invalid" {
+                assert_eq!(view[2].status, Check::Incomplete);
+                assert_eq!(view[2].cells[3], "Read Failed");
+                assert!(view[2].detail.contains("Last valid reading    22632"));
+                assert!(!report(&view, false).contains("22632"));
+            }
+        }
+    }
     #[test]
     fn absent_native_read_is_incomplete_even_if_wmi_succeeds() {
         let data = modules(
@@ -465,13 +515,22 @@ pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Ve
                 }
             }
         });
-        info.push_str(&format!(
+        let mut diagnostic = format!(
             "\r\n{}    {raw}    {:?}    {:?}    {}",
             read.method,
             read.state,
             result,
             read.error.as_deref().unwrap_or("")
-        ));
+        );
+        if let Some(previous) = &read.previous_valid {
+            let label = if zh {
+                "上次有效读取"
+            } else {
+                "Last valid reading"
+            };
+            diagnostic.push_str(&format!("\r\n{label}    {previous}"));
+        }
+        info.push_str(&diagnostic);
         if expandable && open {
             let source = match read.method.as_str() {
                 "CurrentBuildNumber" => {
@@ -498,14 +557,7 @@ pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Ve
                 "Win32_OperatingSystem.BuildNumber" => "WMI",
                 s => s,
             };
-            let child_info = format!(
-                "{name}   {}\r\n{}    {raw}    {:?}    {:?}   {}",
-                f.id,
-                read.method,
-                read.state,
-                result,
-                read.error.as_deref().unwrap_or("")
-            );
+            let child_info = format!("{name}   {}{diagnostic}", f.id);
             children.push(Row {
                 report_name: None,
                 cells: [
@@ -518,6 +570,8 @@ pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Ve
                         } else {
                             "Stale".into()
                         }
+                    } else if result == Check::Incomplete {
+                        if zh { "读取失败" } else { "Read Failed" }.into()
                     } else {
                         raw.into()
                     },
@@ -568,6 +622,7 @@ fn expansion_never_changes_the_parent() {
             .map(|(i, v)| ReadResult {
                 method: i.to_string(),
                 state: Some(ValueState::Present(v.into())),
+                previous_valid: None,
                 error: None,
             })
             .collect(),
@@ -621,6 +676,7 @@ fn report_omits_values_methods_and_diagnostics_even_when_expanded() {
             .map(|method| ReadResult {
                 method: method.into(),
                 state: Some(ValueState::Present("value-secret".into())),
+                previous_valid: None,
                 error: None,
             })
             .into(),
@@ -652,6 +708,7 @@ fn configured_security_does_not_imply_active_or_a_veil_target() {
             reads: vec![ReadResult {
                 method: "Win32_DeviceGuard".into(),
                 state: Some(ValueState::Present(value.into())),
+                previous_valid: None,
                 error: None,
             }],
         };

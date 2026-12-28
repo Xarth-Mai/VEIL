@@ -23,6 +23,7 @@ pub struct ReadResult {
     pub method: String,
     pub state: Option<ValueState>,
     pub error: Option<String>,
+    pub previous_valid: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,7 +55,10 @@ impl Field {
             _ => return Incomplete,
         };
         let Some(target) = &self.configured else {
-            return Unconfigured;
+            return match self.rule {
+                Rule::Unsigned if actual.trim().parse::<u64>().is_err() => Incomplete,
+                _ => Unconfigured,
+            };
         };
         if target.trim().is_empty() {
             return Incomplete;
@@ -111,6 +115,7 @@ fn strict_comparison_keeps_raw_evidence() {
     let slot = |method: &str, state| ReadResult {
         method: method.into(),
         state,
+        previous_valid: None,
         error: None,
     };
     f.reads.push(slot("a", None));
