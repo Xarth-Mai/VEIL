@@ -34,7 +34,7 @@ VEIL is an enterprise tool, not a gaming tool. Do not use it alongside games. Ga
 | R11 | P1 | Integration with an approved enterprise workspace |
 | R12 | P2 | Enterprise image packaging using the same deployment engine |
 
-P0 failures block a release. Planned features do not count as passed tests.
+P0 failures block a release. Track each capability as Planned, Implemented or Verified; mark implementation and verification separately when evidence is incomplete. Planned features do not count as passed tests.
 
 ## 2. Repository and ownership
 
@@ -164,7 +164,7 @@ Distinguish actual state from the target estate's externally managed configurati
 | IPv4 / IPv6, Ethernet, Wi-Fi, Bluetooth, USB, storage, GPU, sleep | Preserve and regression-test |
 | Third-party security products | No adaptation or interference |
 
-The enterprise controls its security posture through authorized external processes. VEIL does not disable protections, change firmware security configuration, bypass driver trust, suppress security tools or implement unsupported extended update pauses. Unsupported or ambiguous state is displayed as Unknown rather than fabricated.
+The requested estate description lists VBS, HVCI and Hyper-V as disabled and VT-d / IOMMU as enabled. These are externally supplied environment preferences, not instructions to change a device, installation gates or a requirement to weaken its protections. The enterprise controls its security posture through authorized external processes. VEIL does not disable protections, change firmware security configuration, bypass driver trust, suppress security tools or implement unsupported extended update pauses. Unsupported or ambiguous state is displayed as Unknown rather than fabricated.
 
 No kernel module is planned for the initial release. Any later legitimate integration proposal requires documented necessity, a supported interface, normal trusted signing, independent review and a dedicated test plan. Without a trusted signing path, a kernel component cannot ship.
 
