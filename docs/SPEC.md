@@ -1,6 +1,6 @@
 # VEIL — Product specification
 
-**Version:** 0.2 draft  
+**Version:** 0.3 draft
 **Status:** Native desktop development build, native acceptance pending
 **Target platform:** Windows 11 23H2 (22631) or newer, x64
 **Audience:** Enterprise IT administrators and authorized endpoint operators
@@ -56,21 +56,25 @@ Third-party antivirus integration and compatibility tuning are outside the core 
 
 ### 3.1 Attribute catalog
 
-The following catalog defines candidate inventory and profile fields, not a commitment that every field can be replaced.
+Assess only persistent identifiers designed to distinguish an individual internal component, storage object or Windows installation globally. A GUID format, local uniqueness or persistence alone does not qualify a field. Confirm the issuing scheme before including a serial number. Leave uncertain cases unverified and never invent missing identifiers
 
-| Category | Examples | Default treatment |
+This catalog defines privacy assessment scope. Inclusion does not establish collection, protection or replacement support
+
+| Category | Assess when globally unique by design | Preserve outside identity comparison |
 | --- | --- | --- |
-| System | Manufacturer, model, UUID, serial | Inventory; scoped pseudonymous ID where supported |
-| Baseboard | Manufacturer, product, version, serial | Preserve descriptive attributes; protect unique identifiers |
-| BIOS / UEFI | Vendor, version, release date | Preserve native capabilities and metadata |
-| CPU | Model, topology, features, processor ID | Preserve capabilities; assess identifier sensitivity |
-| GPU | Vendor, model, device ID, unique identifier | Preserve capabilities and native hardware properties |
-| Memory | Capacity, speed, manufacturer, serial | Preserve capabilities; protect unique identifiers |
-| Storage | Model, capacity, firmware, serial, WWN | Preserve functionality; assess identity exposure |
-| Network | Interface type, MAC, IP configuration | Supported network configuration; preserve connectivity |
-| Display / USB | EDID, VID, PID, serial | Inventory and scope-dependent data minimization |
-| OS | Machine identity, version | Preserve system-managed identity semantics |
-| TPM | Keys, attestation, device health | Preserve native trust and attestation mechanisms |
+| Internal hardware | System UUID and qualifying identifiers of the mainboard, firmware, CPU, memory modules and GPU | Manufacturer, model, firmware version, capacity, clock speed and capabilities |
+| Internal storage | Drive identifiers such as WWNs and qualifying serials | Model, capacity, interface and firmware |
+| GPT disk | Disk GUID (`DiskId`) | Disk number and MBR disk signature |
+| GPT partition | Unique partition GUID (`PartitionId`) | Partition number (`PartitionNumber`), type GUID (`PartitionType`), size and offset |
+| Volume | Persistent volume GUIDs meeting the scope rule | Drive letters, mount paths, file system type and ordinary format-generated volume serial numbers |
+| Built-in Ethernet and Wi-Fi | Universally assigned MAC addresses, including the current address when it carries that identity | Locally administered addresses, interface indices, network configuration and link capabilities |
+| Windows | Qualifying installation identifiers | OS edition, version and build |
+
+A partition number locates a partition on a disk. A type GUID classifies partitions and can be shared by many of them. Only the unique partition GUID identifies the individual GPT partition for this assessment. Preserve on-disk metadata, boot behavior, mounting and recovery
+
+Exclude PnP device instance IDs, hardware model IDs, bus locations and other local indices as independent identity fields. If a diagnostic string repeats an in-scope identifier, redact that value without treating the entire string as a new identity
+
+Exclude all peripherals, including displays, USB devices, removable storage and Bluetooth accessories, even when they carry globally unique serials. Exclude accounts, applications, browsers, enterprise enrollment, TPM identities, keys and certificates. Preserve normal operation and trust relationships. Aggregate capability checks do not bring these identities into scope
 
 ### 3.2 Identity profile
 
@@ -210,6 +214,8 @@ Prefer a single user-mode application unless a demonstrated lifecycle requiremen
 | Priority | Requirement |
 | --- | --- |
 | P0 | Documented enterprise authorization and privacy scope |
+| P0 | Distinguish GPT disk and partition identities from shared type GUIDs and local numbers. Exclude peripherals and non-global identifiers from privacy totals |
+| P0 | Verify exposure separately from consistency. Unauthorized disclosure fails privacy acceptance. Missing evidence cannot establish protection |
 | P0 | Consistency of supported scoped identity observations |
 | P0 | Stable profiles across restart and repair |
 | P0 | Preservation of hardware capabilities, IPv4/IPv6 and user data |
