@@ -155,6 +155,12 @@ Assess ordinary applications, administrators and kernel components separately. D
 
 Record Windows build, VEIL revision, field, observer privilege, method, timestamp and redacted outcome. Unauthorized disclosure fails privacy acceptance even with matching results or blocked uploads. Missing evidence stays unverified. Never extrapolate coverage to other methods or observers
 
+### 6.1 Known NDIS exposure risk (P0, T04)
+
+For built-in Ethernet and Wi-Fi, [NDIS distinguishes permanent and current MAC addresses](SPEC.md#53-platform-backend). A change to the current address can leave the permanent hardware identifier exposed locally. This risk exists independently of outbound telemetry. No unauthorized collection or transmission has been confirmed on the target estate
+
+Record separate T04 outcomes for each address by Windows build, adapter model, driver version and observer privilege. Use redacted evidence only. Fail privacy acceptance if an unauthorized observer obtains the permanent address, even if the current address matches its target. An unavailable reading leaves coverage unverified. T11 connectivity results cannot substitute for T04 privacy evidence
+
 ## 7. Application contract and access control
 
 The initial CLI runs locally without elevation. Implemented commands:

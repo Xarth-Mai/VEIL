@@ -146,7 +146,7 @@ Keep collection, configuration and validation in user mode by default. **Planned
 
 Any kernel proposal requires a supported Windows interface, least-privilege access, independent review, trusted Microsoft signing for deployment, isolated testing and verified rollback. Exclude vulnerable-driver loading (BYOVD) and signature bypass. Signing establishes eligibility for loading, not privacy coverage
 
-Evaluate built-in network adapters separately for current and permanent address exposure. A changed current address does not establish confidentiality of the permanent address. Do not infer NDIS-wide protection from a single application observation or from kernel execution
+**Known exposure risk — NDIS**. Windows network drivers report permanent and current MAC addresses separately in [NDIS adapter attributes](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/miniportgeneralattributes/ns-miniportgeneralattributes-ndis_miniport_adapter_general_attributes). A built-in adapter’s permanent address may remain readable even when the current address changes. This can allow device correlation across address changes. Actual access by a given observer on Windows 11 23H2 and later remains unverified. A matching current address or a loaded driver cannot establish NDIS-wide protection
 
 ### 5.4 Deployment manager
 
