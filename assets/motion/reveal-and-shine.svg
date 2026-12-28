@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" width="360" height="180" role="img" aria-labelledby="title desc">
+  <title id="title">VEIL — Reveal &amp; Shine</title>
+  <desc id="desc">Quiet Precision launch motion preview: left ribbon reveals downward (0-400ms), right ribbon forms upward (300-800ms), mark illuminates and VEIL wordmark fades in (700-1100ms), and a clipped silver highlight sweeps across the V interior (1000-1400ms) before settling.</desc>
+
+  <defs>
+    <!-- Exact ribbon geometry from assets/logo.svg -->
+    <clipPath id="logo-interior-clip">
+      <path d="M12 18 L38 18 L63 82 L37 82 Z"/>
+      <path d="M62 18 L88 18 L63 82 L37 82 Z"/>
+    </clipPath>
+
+    <clipPath id="reveal-left-clip">
+      <rect class="reveal-left-rect" x="12" y="18" width="51" height="64"/>
+    </clipPath>
+
+    <clipPath id="reveal-right-clip">
+      <rect class="reveal-right-rect" x="37" y="18" width="51" height="64"/>
+    </clipPath>
+
+    <linearGradient id="shine-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CBD5E1" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#CBD5E1" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#CBD5E1" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .veil-mark {
+      animation: illuminate-mark 1400ms ease-out 1 both;
+    }
+
+    .reveal-left-rect {
+      animation: reveal-down 1400ms linear 1 both;
+    }
+
+    .reveal-right-rect {
+      animation: formation-up 1400ms linear 1 both;
+    }
+
+    .veil-wordmark {
+      animation: illuminate-wordmark 1400ms linear 1 both;
+    }
+
+    .shine-sweep {
+      animation: shine-pass 1400ms linear 1 both;
+    }
+
+    /* 0-400ms (0% - 28.57%): Reveal left ribbon downward */
+    @keyframes reveal-down {
+      0% {
+        transform: translateY(-64px);
+        animation-timing-function: ease-out;
+      }
+      28.57%, 100% {
+        transform: translateY(0px);
+      }
+    }
+
+    /* 300-800ms (21.43% - 57.14%): Formation right ribbon upward */
+    @keyframes formation-up {
+      0%, 21.43% {
+        transform: translateY(64px);
+        animation-timing-function: ease-out;
+      }
+      57.14%, 100% {
+        transform: translateY(0px);
+      }
+    }
+
+    /* 700-1100ms (50% - 78.57%): Illuminate mark */
+    @keyframes illuminate-mark {
+      0%, 50% {
+        opacity: 0.68;
+        animation-timing-function: ease-out;
+      }
+      78.57%, 100% {
+        opacity: 1;
+      }
+    }
+
+    /* 700-1100ms (50% - 78.57%): Fade in VEIL wordmark */
+    @keyframes illuminate-wordmark {
+      0%, 50% {
+        opacity: 0;
+        animation-timing-function: ease-out;
+      }
+      78.57%, 100% {
+        opacity: 1;
+      }
+    }
+
+    /* 1000-1400ms (71.43% - 100%): Clipped highlight sweeps across interior and settles */
+    @keyframes shine-pass {
+      0%, 71.42% {
+        transform: translateX(0px);
+        opacity: 0;
+        animation-timing-function: ease-out;
+      }
+      76% {
+        opacity: 1;
+        animation-timing-function: ease-out;
+      }
+      94% {
+        transform: translateX(148px);
+        opacity: 0.7;
+        animation-timing-function: ease-out;
+      }
+      100% {
+        transform: translateX(160px);
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-left-rect,
+      .reveal-right-rect,
+      .veil-mark,
+      .veil-wordmark,
+      .shine-sweep {
+        animation: none;
+      }
+
+      .reveal-left-rect,
+      .reveal-right-rect {
+        transform: none;
+      }
+
+      .veil-mark,
+      .veil-wordmark {
+        opacity: 1;
+      }
+
+      .shine-sweep {
+        opacity: 0;
+      }
+    }
+  </style>
+
+  <!-- Quiet Precision Dark Mode canvas -->
+  <rect width="360" height="180" rx="8" fill="#10141C"/>
+
+  <!-- Centered 100x100 mark (V spans y=18..82 inside mark space) -->
+  <g transform="translate(130, 18)">
+    <g class="veil-mark" opacity="1">
+      <path d="M12 18 L38 18 L63 82 L37 82 Z" fill="#64748B" opacity="0.35" clip-path="url(#reveal-left-clip)"/>
+      <path d="M62 18 L88 18 L63 82 L37 82 Z" fill="#64748B" clip-path="url(#reveal-right-clip)"/>
+    </g>
+
+    <!-- Highlight strictly clipped to the two ribbon paths; no rotation, particles, or glow -->
+    <g clip-path="url(#logo-interior-clip)">
+      <polygon class="shine-sweep" points="-40,10 -6,10 -24,90 -58,90" fill="url(#shine-grad)" opacity="0"/>
+    </g>
+  </g>
+
+  <!-- Uppercase wordmark with generous tracking -->
+  <text class="veil-wordmark" x="184" y="138" text-anchor="middle" fill="#CBD5E1" font-family="'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="22" font-weight="500" letter-spacing="8" opacity="1">VEIL</text>
+</svg>

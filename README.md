@@ -30,7 +30,10 @@ VEIL is an open-source project designed for enterprise IT teams and authorized e
 It brings hardware identity inventory, scoped device privacy, local system configuration and deployment management into a compact desktop experience. Its focus is predictable, manageable operation without compromising the normal functionality of Windows and connected hardware.
 
 > [!NOTE]
-> VEIL is currently in the design phase. The documentation describes planned capabilities, not a working release. No installation package or validated kernel driver is available yet.
+> VEIL is currently in the design phase. All documentation and UI previews describe planned concepts only—not a working release, verified driver, or implemented capability.
+
+> [!WARNING]
+> **Prohibited use:** Do **not** use VEIL alongside games (including normal, non-cheating gameplay sessions), for anti-cheat bypass, ban evasion, circumvention of service rules, or unauthorized modification of devices or third-party systems. It is intended solely for legitimate, explicitly authorized enterprise-owned environments (asset management, privacy research, and controlled testing). Even without cheating intent, games or security software may classify the environment as anomalous and refuse launch, force exit, restrict accounts, or issue bans. No guarantee of compatibility, safety, non-detection, or ban avoidance is provided. See [Responsible use](docs/RESPONSIBLE-USE.md).
 
 ## Design goals
 
@@ -55,21 +58,25 @@ VEIL is organized around three planned desktop views:
 
 The architecture favors user-mode components and documented platform interfaces. Any kernel component is subject to a trusted deployment path, technical review and validation. VEIL does not claim universal bare-metal hardware identity replacement.
 
+The desktop UI is **Dark Mode only** (Light Mode is permanently excluded, with no system light-theme following and no theme toggle).
+
 ## Documentation
 
 | Document | Description |
 | --- | --- |
-| [Product specification](docs/SPEC.md) | Requirements, architecture, deployment and acceptance criteria |
-| [Brand identity](docs/BRAND.md) | Logo, visual language and product voice |
-| [Responsible use](docs/RESPONSIBLE-USE.md) | Intended enterprise use, operator responsibilities and legal notice |
+| [Product specification](docs/SPEC.md) | Requirements, Consumer Software Compatibility, architecture, deployment and acceptance criteria |
+| [Brand identity](docs/BRAND.md) | Quiet Precision language, logo, palette and product voice |
+| [Design system](docs/DESIGN.md) | Dark Mode only tokens, layout principles and static UI preview |
+| [Motion specification](docs/MOTION.md) | **Reveal & Shine** launch sequence, timing tokens, Reduced Motion and [SVG preview](assets/motion/reveal-and-shine.svg) |
+| [Responsible use](docs/RESPONSIBLE-USE.md) | Permitted enterprise scope, explicit prohibitions, risk warnings and legal notice |
 
 ## Responsible use
 
-VEIL is shared as an independent open-source tool for legitimate enterprise and authorized administrative use. It is not a service for bypassing third-party security controls, licensing or access restrictions.
+VEIL is shared as an independent open-source project for legitimate, explicitly authorized enterprise-owned environments (asset management, privacy research, and controlled testing). It must **not** be used alongside games (including normal gameplay), for anti-cheat bypass, ban evasion, service-rule circumvention, or unauthorized modification of devices or third-party systems.
 
-You are responsible for obtaining authorization, determining whether your use complies with applicable laws and agreements, and evaluating the consequences of deployment. You assume the risks of your own use and modifications, subject to applicable law.
+You are responsible for obtaining explicit authorization, backing up before changes, operating in controlled isolated environments, and complying with applicable laws, licenses, and policies. Do not disable security protections; if anomalies occur, stop and recover through normal vendor support or enterprise IT. No game support, evasion guidance, or compatibility/safety/non-detection guarantee is provided.
 
-The software is provided **AS IS**, without warranty, in accordance with the [Mozilla Public License 2.0](LICENSE). See Sections 6 and 7 of the license for the disclaimer of warranty and limitation of liability. No documentation can eliminate liabilities that cannot legally be excluded.
+The software is provided **AS IS**, without warranty, in accordance with the [Mozilla Public License 2.0](LICENSE) (Sections 6 and 7). Disclaimers do not exclude statutory liabilities that cannot legally be excluded, and do not substitute for genuine use restrictions. See [Responsible use](docs/RESPONSIBLE-USE.md) for full details.
 
 ## License
 

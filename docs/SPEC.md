@@ -5,7 +5,7 @@
 **Target platform:** Windows x64  
 **Audience:** Enterprise IT administrators and authorized endpoint operators
 
-This specification describes proposed capabilities and acceptance criteria. No implementation or platform compatibility has yet been verified.
+This specification describes proposed capabilities and acceptance criteria. No implementation or platform compatibility has yet been verified. All UI layouts and status examples referenced here are static design previews.
 
 ## 1. Product vision
 
@@ -40,6 +40,14 @@ The privacy boundary must be explicitly defined: a participating enterprise appl
 VEIL is not intended to defeat access restrictions, software licensing, device bans, anti-cheat or security monitoring. Kernel signature bypass, concealed drivers or processes, unapproved kernel patching, automated weakening of endpoint security, and erasure or falsification of audit records are outside the project scope.
 
 Third-party antivirus integration and compatibility tuning are outside the core product scope. The organization remains responsible for its endpoint security posture.
+
+### 2.3 Consumer Software Compatibility
+
+- **Prohibited use:** VEIL must **not** be used alongside games (including normal, non-cheating gameplay sessions), for anti-cheat bypass, ban evasion, circumvention of service rules, or unauthorized modification of devices or third-party systems.
+- **Permitted scope:** Intended exclusively for legitimate, explicitly authorized enterprise-owned environments for asset management, privacy research, and controlled testing.
+- **Detection and account risk:** Even without cheating intent, games or security software may classify the environment as anomalous and refuse to launch, force exit, restrict accounts, or issue bans.
+- **No guarantees or evasion support:** VEIL provides no guarantee of compatibility, safety, non-detection, or ban avoidance, and offers no gaming support or evasion guidance. Do **not** disable security protections. This specification intentionally omits detection-evasion technical details, risk grading, and bypass steps.
+- **Operational controls:** Never deploy without authorization, modify others' systems, or collect others' identifiers. Back up before changes, work in controlled isolated environments, and comply with software licenses, enterprise policies, and applicable laws. Consider data-loss and service-disruption risks; if anomalies occur, stop use and recover through normal vendor support or enterprise IT processes.
 
 ## 3. Identity model
 
@@ -196,11 +204,15 @@ Unknown or unsupported platform changes must produce a diagnostic outcome, not a
 
 ### 7.3 Recovery
 
-Restore changes owned by VEIL, retain user data, and verify the resulting state. Provide actionable errors, restart requirements and a rollback path. Do not delete unrelated configuration, audit data or historical records.
+Restore changes owned by VEIL, retain user data, and verify the resulting state. Provide actionable errors, restart requirements and a rollback path. Do not delete unrelated configuration, audit data or historical records. Normal recovery capability is recorded here as a **design requirement only**; no low-level modification or recovery mechanism has been implemented or tested.
 
 ## 8. Desktop interface
 
-Use a compact Windows-native visual style with three primary pages.
+Follow the **Quiet Precision** design language with Modern Minimal Desktop layout and Fluent 2 native interaction conventions across three primary views (`Identity`, `Deployment`, `System`). The UI is **Dark Mode only**—Light Mode is permanently excluded, VEIL does not follow the system light theme, and no theme toggle is provided. Accessibility requirements remain dark-mode contrast, Windows DPI scaling, keyboard navigation, and Reduced Motion. The UI framework remains intentionally unbound (`TBD`).
+
+See [Design system](DESIGN.md) for color/typography/spacing tokens, accessibility requirements, and the static conceptual preview (`Identity – Hardware identity overview`, `Profile`, `Environment`, `Hardware Status`, `Local workspace · No remote connection`, `VEIL v0.1.0 · Design preview`). See [Motion specification](MOTION.md) for the non-blocking **Reveal & Shine** launch sequence (`1400 ms`, `ease-out`, Reduced Motion aware).
+
+All UI layouts, metrics, and status values shown in documentation are **static preview content only** and do not claim implemented or verified functionality.
 
 ### 8.1 Identity
 
