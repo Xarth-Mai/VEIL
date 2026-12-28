@@ -12,7 +12,7 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
     public bool Environment => Field.StartsWith("sleep.", StringComparison.Ordinal)
         || Field.StartsWith("security.", StringComparison.Ordinal)
         || Field.StartsWith("feature.", StringComparison.Ordinal)
-        || Field is "updates.reboot_required" or "hypervisor.present" or "windows.build" or "cpu.firmware_virtualization_reported";
+        || Field is "updates.settings_health" or "updates.reboot_required" or "hypervisor.present" or "windows.build" or "cpu.firmware_virtualization_reported";
 
     public string Group => Field switch
     {
@@ -25,6 +25,8 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
         "sleep.s3" or "sleep.s4" or "sleep.modern_standby" => "电源能力",
         _ => "系统"
     };
+
+    public bool NeedsAttention => Status != "Present" || Value is "Poor" or "Snoozed" || (Field == "updates.reboot_required" && Value == "true");
 
     public string Label => Field switch
     {
@@ -44,6 +46,12 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
         "pnp.battery" => "电池类设备",
         "hypervisor.present" => "检测到虚拟机监控程序",
         "updates.reboot_required" => "Windows 更新需重启",
+        "security.tpm_version" => "TPM 版本",
+        "security.secure_boot_available" => "安全启动能力可用",
+        "security.firewall_health" => "防火墙健康状态",
+        "security.antivirus_health" => "病毒防护健康状态",
+        "security.uac_health" => "用户帐户控制健康状态",
+        "updates.settings_health" => "自动更新设置健康状态",
         "security.vbs" => "基于虚拟化的安全性",
         "security.memory_integrity_running" => "内存完整性正在运行",
         "security.dma_protection_available" => "DMA 保护可用",
@@ -70,6 +78,9 @@ internal sealed record Reading(string Field, string Source, string Freshness, st
         _ => "未知"
     } : Value switch
     {
+        "Good" => "正常",
+        "Poor" => "需要关注",
+        "Snoozed" => "已暂停",
         "Disabled" => "已禁用",
         "Enabled" => "已启用",
         "Absent" => "未安装",

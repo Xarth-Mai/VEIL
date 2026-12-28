@@ -57,6 +57,22 @@ pub(crate) mod native {
         Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
         UpdateAgent::{ISystemInformation, SystemInformation},
     };
+    use windows_sys::{
+        Win32::{
+            Foundation::{
+                E_ACCESSDENIED, FreeLibrary, S_FALSE, S_OK, TBS_E_ACCESS_DENIED,
+                TBS_E_TPM_NOT_FOUND,
+            },
+            System::{
+                LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
+                SecurityCenter::*,
+                TpmBaseServices::{
+                    TPM_DEVICE_INFO, TPM_VERSION_12, TPM_VERSION_20, Tbsi_GetDeviceInfo,
+                },
+            },
+        },
+        core::{s, w},
+    };
     use wmi::{WMIConnection, WMIError};
 
     #[derive(Deserialize)]
@@ -117,11 +133,94 @@ pub(crate) mod native {
         }
     }
 
-    const FIELDS: [(&str, &str); 9] = [
+    fn tpm() -> ValueState {
+        let mut info = TPM_DEVICE_INFO::default();
+        // SAFETY: only the version structure is requested, with its exact buffer size
+        let code = unsafe { Tbsi_GetDeviceInfo(size_of_val(&info) as u32, (&raw mut info).cast()) };
+        match code as i32 {
+            S_OK => match info.tpmVersion {
+                TPM_VERSION_12 => Present("1.2".into()),
+                TPM_VERSION_20 => Present("2.0".into()),
+                _ => Invalid,
+            },
+            TBS_E_TPM_NOT_FOUND => Missing,
+            TBS_E_ACCESS_DENIED => AccessDenied,
+            _ => Failed,
+        }
+    }
+
+    fn provider_health(code: i32, health: i32) -> ValueState {
+        match code {
+            S_OK => match health {
+                WSC_SECURITY_PROVIDER_HEALTH_GOOD => Present("Good".into()),
+                WSC_SECURITY_PROVIDER_HEALTH_POOR => Present("Poor".into()),
+                WSC_SECURITY_PROVIDER_HEALTH_NOTMONITORED => Unsupported,
+                WSC_SECURITY_PROVIDER_HEALTH_SNOOZE => Present("Snoozed".into()),
+                _ => Invalid,
+            },
+            S_FALSE => Missing,
+            E_ACCESSDENIED => AccessDenied,
+            _ => Failed,
+        }
+    }
+
+    #[test]
+    fn unavailable_security_center_cannot_report_poor_health() {
+        assert_eq!(
+            provider_health(S_FALSE, WSC_SECURITY_PROVIDER_HEALTH_POOR),
+            Missing
+        );
+        assert_eq!(
+            provider_health(S_OK, WSC_SECURITY_PROVIDER_HEALTH_POOR),
+            Present("Poor".into())
+        );
+    }
+
+    fn security_center() -> [ValueState; 4] {
+        let categories = [
+            WSC_SECURITY_PROVIDER_FIREWALL,
+            WSC_SECURITY_PROVIDER_ANTIVIRUS,
+            WSC_SECURITY_PROVIDER_USER_ACCOUNT_CONTROL,
+            WSC_SECURITY_PROVIDER_AUTOUPDATE_SETTINGS,
+        ];
+        // SAFETY: resolve the documented signature from System32 only, keep the module loaded across all calls
+        unsafe {
+            let module = LoadLibraryExW(
+                w!("wscapi.dll"),
+                std::ptr::null_mut(),
+                LOAD_LIBRARY_SEARCH_SYSTEM32,
+            );
+            if module.is_null() {
+                return categories.map(|_| Unsupported);
+            }
+            let result = match GetProcAddress(module, s!("WscGetSecurityProviderHealth")) {
+                None => categories.map(|_| Unsupported),
+                Some(proc) => {
+                    let query: unsafe extern "system" fn(u32, *mut i32) -> i32 =
+                        std::mem::transmute(proc);
+                    categories.map(|category| {
+                        let mut health = -1;
+                        let code = query(category as u32, &mut health);
+                        provider_health(code, health)
+                    })
+                }
+            };
+            FreeLibrary(module);
+            result
+        }
+    }
+
+    const FIELDS: [(&str, &str); 15] = [
         ("hypervisor.present", "Win32_ComputerSystem"),
         ("updates.reboot_required", "ISystemInformation"),
+        ("security.tpm_version", "Tbsi_GetDeviceInfo"),
+        ("security.firewall_health", "WscGetSecurityProviderHealth"),
+        ("security.antivirus_health", "WscGetSecurityProviderHealth"),
+        ("security.uac_health", "WscGetSecurityProviderHealth"),
+        ("updates.settings_health", "WscGetSecurityProviderHealth"),
         ("security.vbs", "Win32_DeviceGuard"),
         ("security.memory_integrity_running", "Win32_DeviceGuard"),
+        ("security.secure_boot_available", "Win32_DeviceGuard"),
         ("security.dma_protection_available", "Win32_DeviceGuard"),
         ("security.code_integrity_policy", "Win32_DeviceGuard"),
         ("feature.hyper_v", "Win32_OptionalFeature"),
@@ -145,6 +244,14 @@ pub(crate) mod native {
         if tx.send(hypervisor).is_err() || tx.send(reboot()).is_err() {
             return;
         }
+        if tx.send(tpm()).is_err() {
+            return;
+        }
+        for value in security_center() {
+            if tx.send(value).is_err() {
+                return;
+            }
+        }
         let connection = WMIConnection::with_namespace_path(r"ROOT\Microsoft\Windows\DeviceGuard");
         let guard = single::<Guard>(connection.and_then(|conn| {
             conn.raw_query(
@@ -158,6 +265,7 @@ pub(crate) mod native {
             Ok(row) => [
                 virtualization_state(row.virtualization_based_security_status),
                 capability(row.security_services_running.as_deref(), 2),
+                capability(row.available_security_properties.as_deref(), 2),
                 capability(row.available_security_properties.as_deref(), 3),
                 match row.code_integrity_policy_enforcement_status {
                     Some(0) => Present("Off".into()),

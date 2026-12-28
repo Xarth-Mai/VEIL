@@ -110,7 +110,7 @@ public partial class MainWindow : Window
         var search = Filter.Text.Trim();
         var result = report.Observations.Where(row =>
             row.Environment == (SystemPage.IsChecked == true)
-            && (Problems.IsChecked != true || row.Status != "Present")
+            && (Problems.IsChecked != true || row.NeedsAttention)
             && $"{row.Field} {row.Label} {row.Source}".Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
         var groups = new ListCollectionView(result);
         groups.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Reading.Group)));

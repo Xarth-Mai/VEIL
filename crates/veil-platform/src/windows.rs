@@ -304,7 +304,12 @@ pub fn collect(report: Report) -> Snapshot {
             Present((enabled != 0).to_string()),
         );
         super::environment::native::collect(|field, source, state| {
-            let kind = if field == "security.dma_protection_available" {
+            let kind = if matches!(
+                field,
+                "security.dma_protection_available"
+                    | "security.secure_boot_available"
+                    | "security.tpm_version"
+            ) {
                 Capability
             } else {
                 RuntimeState
