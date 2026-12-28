@@ -1,15 +1,17 @@
 # VEIL — Product specification
 
-**Version:** 0.1 draft  
+**Version:** 0.2 draft  
 **Status:** Design / pre-implementation  
 **Target platform:** Windows x64  
 **Audience:** Enterprise IT administrators and authorized endpoint operators
 
 This specification describes proposed capabilities and acceptance criteria. No implementation or platform compatibility has yet been verified. All UI layouts and status examples referenced here are static design previews.
 
+For implementation contracts, development milestones, concrete test cases and release gates, see the [Development handbook](DEVELOPMENT.md).
+
 ## 1. Product vision
 
-VEIL is a lightweight local toolkit for enterprise hardware identity privacy, inventory and system environment management. It aims to reduce unnecessary disclosure of unique device identifiers in authorized business workflows, while preserving hardware capabilities and supporting predictable endpoint administration.
+VEIL is a lightweight local toolkit for enterprise hardware identity privacy, inventory and system environment management. Its privacy objective is best-effort reduction of unnecessary disclosure within a declared, supported boundary; unsupported host-wide coverage and privileged-observer limitations must be reported explicitly. It aims to reduce unnecessary disclosure of unique device identifiers in authorized business workflows, while preserving hardware capabilities and supporting predictable endpoint administration.
 
 The privacy boundary must be explicitly defined: a participating enterprise application, managed workspace or supported virtualized environment. A physical Windows host is not assumed to provide an authoritative, globally replaceable hardware identity.
 
@@ -39,13 +41,14 @@ The privacy boundary must be explicitly defined: a participating enterprise appl
 
 VEIL is not intended to defeat access restrictions, software licensing, device bans, anti-cheat or security monitoring. Kernel signature bypass, concealed drivers or processes, unapproved kernel patching, automated weakening of endpoint security, and erasure or falsification of audit records are outside the project scope.
 
-Third-party antivirus integration and compatibility tuning are outside the core product scope. The organization remains responsible for its endpoint security posture.
+Third-party antivirus integration and compatibility tuning are outside the core product scope. The organization remains responsible for its endpoint security posture. See the development handbook for the requested estate description and its separation from product prerequisites.
 
-### 2.3 Consumer Software Compatibility
+### 2.3 Gaming and consumer software exclusion
 
 - **Prohibited use:** VEIL must **not** be used alongside games (including normal, non-cheating gameplay sessions), for anti-cheat bypass, ban evasion, circumvention of service rules, or unauthorized modification of devices or third-party systems.
 - **Permitted scope:** Intended exclusively for legitimate, explicitly authorized enterprise-owned environments for asset management, privacy research, and controlled testing.
 - **Detection and account risk:** Even without cheating intent, games or security software may classify the environment as anomalous and refuse to launch, force exit, restrict accounts, or issue bans.
+- **Development exclusion:** Gaming compatibility is not a feature, engineering objective, acceptance criterion or supported test target. No game-specific adaptation is planned.
 - **No guarantees or evasion support:** VEIL provides no guarantee of compatibility, safety, non-detection, or ban avoidance, and offers no gaming support or evasion guidance. Do **not** disable security protections. This specification intentionally omits detection-evasion technical details, risk grading, and bypass steps.
 - **Operational controls:** Never deploy without authorization, modify others' systems, or collect others' identifiers. Back up before changes, work in controlled isolated environments, and comply with software licenses, enterprise policies, and applicable laws. Consider data-loss and service-disruption risks; if anomalies occur, stop use and recover through normal vendor support or enterprise IT processes.
 
