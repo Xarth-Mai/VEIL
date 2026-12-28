@@ -269,7 +269,7 @@ Each result records build, architecture, VEIL revision, test ID, outcome, redact
 | M5 — Desktop | Three views, design tokens, launch motion | T13 passes; UI shows real verified states |
 | M6 — Release | Supported build matrix, evidence register, operator guide | All applicable P0 tests pass; no unresolved P0 limitations |
 
-CI baseline: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a Windows x64 build. Add GUI build and tests after framework selection. Native hardware and interrupted deployment evidence require a dedicated test environment; a hosted CI success is not sufficient.
+CI baseline: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a Windows x64 build. CI also publishes the WPF pair, reads actual Rust JSON through the desktop contract, and checks MSI contents. On a push to main, a separate disposable Windows runner exercises installation, UI navigation, a single confirmed rotation, missing-file repair, repeat repair and profile preservation after uninstall. It refuses an existing installation directory or a nonempty draft store. The test deliberately moves the installed test collector and must never run on a production host. Native hardware and interrupted deployment evidence require a dedicated test environment; a hosted CI success is not sufficient.
 
 Every change includes relevant tests, updates to affected contracts, and a redaction and privilege review. Keep pull requests small. Do not create placeholder drivers, empty service abstractions or speculative extension points.
 

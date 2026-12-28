@@ -1,0 +1,4 @@
+{"schema_version":1,"captured_at_unix":1800000000,"observations":[
+  {"field":"memory.installed_kib","source":"synthetic","freshness":"Fresh","status":"Present","value":"16777216"},
+  {"field":"sleep.s3","source":"synthetic","freshness":"Fresh","status":"AccessDenied","value":null},
+  {"field":"serial","source":"synthetic","freshness":"Fresh","status":"Redacted","value":null}]}

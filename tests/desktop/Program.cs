@@ -16,14 +16,11 @@ static void Reject(Action parse)
     throw new Exception("Invalid response accepted");
 }
 
-const string sample = """
-{"schema_version":1,"captured_at_unix":1700000000,"observations":[
-  {"field":"memory.installed_kib","source":"test","freshness":"Fresh","status":"Present","value":"16777216"},
-  {"field":"sleep.s3","source":"test","freshness":"Fresh","status":"AccessDenied","value":null}]}
-""";
+var sample = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "report.json"));
 var result = Report.Parse(sample);
 Check(result.Observations[0].Display == "16 GiB");
 Check(result.Observations[1].Environment && result.Observations[1].Display.Contains("权限不足"));
+Check(result.Observations[2].Display == "已脱敏");
 Reject(() => Report.Parse(sample.Replace("Fresh", "Cached")));
 Reject(() => Report.Parse(sample.Replace("null", "\"unexpected\"")));
 Reject(() => Report.Parse(sample.Replace("schema_version\":1", "schema_version\":2")));

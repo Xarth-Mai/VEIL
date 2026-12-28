@@ -231,3 +231,23 @@ fn json_excludes_identity_and_correlation_data() {
     }
     assert_eq!(report["observations"][2]["status"], "AccessDenied");
 }
+
+#[test]
+fn output_matches_the_desktop_fixture() {
+    let mut snapshot = inventory::partial_snapshot();
+    snapshot.observations.rotate_left(1);
+    let memory = &mut snapshot.observations[0];
+    memory.semantic = Semantic::Capability;
+    memory.field = "memory.installed_kib".into();
+    memory.value_state = ValueState::Present("16777216".into());
+    snapshot.observations[1].field = "sleep.s3".into();
+    snapshot.observations[1].semantic = Semantic::Capability;
+    snapshot.observations[2].freshness = Freshness::Fresh;
+    let mut data = Vec::new();
+    assert!(!export(&snapshot, &mut data).unwrap());
+    let expected = include_str!("../../../tests/fixtures/report.json");
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&data).unwrap(),
+        serde_json::from_str::<serde_json::Value>(expected).unwrap()
+    );
+}

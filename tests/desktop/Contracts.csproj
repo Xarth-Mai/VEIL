@@ -6,6 +6,7 @@
     <UseAppHost>false</UseAppHost>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../fixtures/report.json" CopyToOutputDirectory="PreserveNewest" Link="report.json"/>
     <Compile Include="../../apps/veil-desktop/Contracts.cs" Link="Contracts.cs"/>
   </ItemGroup>
 </Project>

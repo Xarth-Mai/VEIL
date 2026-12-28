@@ -28,3 +28,5 @@ rustc-ice-*.txt
 /apps/veil-desktop/obj/
 /tests/desktop/bin/
 /tests/desktop/obj/
+/tests/windows/bin/
+/tests/windows/obj/
