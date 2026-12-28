@@ -1,7 +1,7 @@
 # VEIL — Development handbook
 
 **Version:** 0.2 draft  
-**Status:** M1 inventory and M2 local drafts in progress
+**Status:** Desktop and MSI development build, native acceptance pending
 **Target:** Windows 11 x64, explicitly tested builds only  
 **Audience:** Maintainers and authorized enterprise IT teams
 
@@ -54,7 +54,7 @@ VEIL/
     veil-platform/    # Windows adapters and protected local storage
     veil-cli/         # command-line entry point
   apps/
-    veil-desktop/     # native GUI; framework decision pending
+    veil-desktop/     # WPF desktop, CLI client
   tests/
     fixtures/         # synthetic and redacted data
     integration/
@@ -64,7 +64,7 @@ VEIL/
 
 Core must not depend on Windows APIs or UI. Platform owns operating-system calls. CLI and GUI use the same core contracts. Add a separate service/protocol crate only after a persistent, authorized application integration or administrative lifecycle actually requires it. No custom driver is needed for the initial milestone.
 
-Preferred foundations: Rust, Windows bindings via the `windows` crate, Serde for versioned JSON, structured diagnostics, and platform-provided protected storage. Pin the toolchain and resolved dependencies in version control; minimize direct dependencies and document their purpose. Native GUI candidates are WinUI 3 and WPF; select one after a small accessibility, packaging and motion feasibility spike. Do not maintain two GUI implementations.
+Preferred foundations: Rust, Windows bindings via the `windows` crate, Serde for versioned JSON, structured diagnostics, and platform-provided protected storage. Pin the toolchain and resolved dependencies in version control; minimize direct dependencies and document their purpose. Use WPF for the Windows client. It provides native controls, vector clips and animation without a separate browser runtime.
 
 ## 3. Domain model
 
@@ -195,7 +195,7 @@ No kernel module is planned for the initial release. Any later legitimate integr
 
 ## 9. Deployment and recovery
 
-**M4 development package** — With Python 3, wixl and msitools on Linux run `python3 packaging/build.py INPUT_DIR OUTPUT_DIR` against an isolated directory containing the Windows x64 `veil.exe`. The builder inspects MSI scope, architecture, transaction sequence and file ownership and compares the extracted payload to the inputs. The printed hash identifies the artifact, without authenticating its publisher
+**M4 development package** — With Python 3, wixl and msitools on Linux run `python3 packaging/build.py INPUT_DIR OUTPUT_DIR` against an isolated directory containing the matching Windows x64 `Veil.Desktop.exe` and `veil.exe`. The builder inspects MSI scope, architecture, transaction sequence and file ownership and compares the extracted payload to the inputs. The printed hash identifies the artifact, without authenticating its publisher
 
 The unsigned test MSI uses Windows Installer standard actions in Program Files. Windows Installer owns rollback, maintenance and removal. It never creates or deletes user credentials. Do not install over a different build with the same product version. Upgrades, signed distribution, interrupted maintenance and native recovery still require validation
 
@@ -219,6 +219,10 @@ Repair is idempotent; it must not regenerate profiles, overwrite user-owned data
 Do not ship a production installer until the distribution trust path, upgrade behavior and failure recovery have been verified.
 
 ## 10. Desktop implementation
+
+**Implemented** — The WPF client checks the adjacent collector against the SHA-256 value embedded at publish time. It uses fixed arguments, bounded output and a 20-second timeout per invocation. Only an explicit draft operation writes a credential. An uncertain write requires a new read before retry. Inventory refresh and cancellation never request rotation
+
+Run `dotnet run --project tests/desktop` for portable contract checks. The desktop requires the x64 .NET 10 Desktop Runtime. The package view reports registration and hands maintenance to Windows. A matching file digest does not establish a trusted publisher or authorize an installation
 
 Keep the existing [Quiet Precision design system](DESIGN.md) and [Reveal & Shine motion](MOTION.md). Dark Mode only. Respect keyboard navigation, DPI scaling, contrast and Reduced Motion. The 1400 ms launch motion must not impose a mandatory loading delay.
 
@@ -273,7 +277,7 @@ Every change includes relevant tests, updates to affected contracts, and a redac
 
 - Select the first Windows 11 x64 build after confirming availability and support in the authorized test estate.
 - Confirm the actual participating application or isolated workspace and its data-flow requirements. Without this, there is no validated identity presentation boundary.
-- Select the GUI framework and installer format through a focused feasibility spike.
+- Qualify WPF accessibility, runtime availability and MSI recovery on the supported Windows build.
 - Agree on sensitive profile retention, recovery and authorized scope enrollment.
 - Establish a trusted distribution path before production rollout.
 - General host-wide substitution and confidentiality against arbitrary kernel inspection remain unsupported. Lack of a trusted driver signing path blocks any custom kernel release.

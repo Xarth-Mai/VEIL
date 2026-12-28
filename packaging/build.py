@@ -42,7 +42,7 @@ def inspect_package(package, stage, names):
 
 
 def build(source, destination):
-    names = ["veil.exe"]
+    names = ["veil.exe", "Veil.Desktop.exe"]
     destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination) as temp:
         stage = Path(temp).resolve()
@@ -54,6 +54,9 @@ def build(source, destination):
                 exe.seek(int.from_bytes(exe.read(4), "little"))
                 require(exe.read(6) == b"PE\0\0d\x86", f"Expected AMD64: {name}")
             copyfile(path, stage / name)
+        collector = hashlib.sha256((stage / "veil.exe").read_bytes()).hexdigest().upper()
+        require(collector.encode("ascii") in (stage / "Veil.Desktop.exe").read_bytes(),
+                "Desktop was published for a different collector")
         copyfile(Path(__file__).with_name("Veil.wxs"), stage / "Veil.wxs")
         package = stage / "Veil.msi"
         run(["wixl", "-a", "x64", "-o", package, "Veil.wxs"], cwd=stage, check=True)

@@ -11,7 +11,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-64748b?style=flat-square"></a>
   <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-64748b?style=flat-square">
-  <img alt="Status: Inventory development" src="https://img.shields.io/badge/status-inventory%20development-64748b?style=flat-square">
+  <img alt="Status: Desktop development" src="https://img.shields.io/badge/status-desktop%20development-64748b?style=flat-square">
 </p>
 
 <p align="center">
@@ -30,12 +30,27 @@ VEIL is an open-source project designed for enterprise IT teams and authorized e
 It brings hardware identity inventory, scoped device privacy, local system configuration and deployment management into a compact desktop experience. Its focus is predictable, manageable operation without compromising the normal functionality of Windows and connected hardware.
 
 > [!NOTE]
-> M1 and M2 are in progress. The Windows x64 CLI supports read-only inventory and local identity drafts. No Windows build has completed acceptance testing. Profile activation, application delivery, desktop views and deployment remain planned
+> The Windows x64 development build includes a WPF desktop, a Rust CLI and an unsigned MSI. No Windows build has completed acceptance testing. Draft aliases remain local and are not delivered to applications
 
 > [!WARNING]
 > **Prohibited use:** Do **not** use VEIL alongside games (including normal, non-cheating gameplay sessions), for anti-cheat bypass, ban evasion, circumvention of service rules, or unauthorized modification of devices or third-party systems. It is intended solely for legitimate, explicitly authorized enterprise-owned environments (asset management, privacy research, and controlled testing). Even without cheating intent, games or security software may classify the environment as anomalous and refuse launch, force exit, restrict accounts, or issue bans. No guarantee of compatibility, safety, non-detection, or ban avoidance is provided. See [Responsible use](docs/RESPONSIBLE-USE.md).
 
+## Desktop
+
+The Simplified Chinese desktop requires the .NET 10 Desktop Runtime x64. Keep `Veil.Desktop.exe` and the matching `veil.exe` together. The desktop checks the collector hash before launching it. This pairing check does not authenticate the publisher
+
+- **身份管理 (Identity)** — Create or reopen a local draft, select a scope and use **刷新一套** to replace all four application aliases after confirmation. **重新采集** or F5 only refreshes readings. Filter by label, field or source
+- **部署与恢复 (Deployment)** — Check MSI registration and collector pairing. Open Windows Programs and Features for maintenance
+- **系统环境 (System)** — Inspect the Windows build and power and virtualization readings. Copy and export include the full redacted inventory and environment, regardless of filters. They never include profile metadata
+
 ## Run from source
+
+Build the desktop with the .NET 10 SDK and the pinned Rust toolchain on Windows x64
+
+```powershell
+cargo build --locked --release -p veil-cli
+dotnet publish apps/veil-desktop -c Release "-p:CollectorPath=$PWD/target/release/veil.exe" -o target/desktop
+```
 
 Use Rust with the pinned toolchain on Windows x64. Run these commands from the repository root without elevation in an authorized test environment
 
@@ -70,7 +85,7 @@ Use `veil profile list` and `veil profile show <id>` to inspect management IDs a
 
 ## Product direction
 
-VEIL is organized around three planned desktop views:
+VEIL is organized around three desktop views. The table describes the target scope:
 
 | View | Purpose |
 | --- | --- |

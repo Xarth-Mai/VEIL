@@ -1,7 +1,7 @@
 # VEIL — Product specification
 
 **Version:** 0.2 draft  
-**Status:** M1 inventory and M2 local drafts in progress
+**Status:** Desktop and MSI development build, native acceptance pending
 **Target platform:** Windows x64  
 **Audience:** Enterprise IT administrators and authorized endpoint operators
 
@@ -184,7 +184,7 @@ A 100-year update pause is not a supported Windows servicing guarantee. Preserve
 
 ## 7. Deployment
 
-Installation format remains open. Both options should reuse the same validated package, profile model and deployment logic.
+Windows Installer is the initial standalone package format. Both options should reuse the same validated package, profile model and deployment logic.
 
 | Option | Advantages | Trade-offs |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ Restore changes owned by VEIL, retain user data, and verify the resulting state.
 
 ## 8. Desktop interface
 
-Follow the **Quiet Precision** design language with Modern Minimal Desktop layout and Fluent 2 native interaction conventions across three primary views (`Identity`, `Deployment`, `System`). The UI is **Dark Mode only**—Light Mode is permanently excluded, VEIL does not follow the system light theme, and no theme toggle is provided. Accessibility requirements remain dark-mode contrast, Windows DPI scaling, keyboard navigation, and Reduced Motion. The UI framework remains intentionally unbound (`TBD`).
+Follow the **Quiet Precision** design language with Modern Minimal Desktop layout and Fluent 2 native interaction conventions across three primary views (`Identity`, `Deployment`, `System`). The UI is **Dark Mode only**—Light Mode is permanently excluded, VEIL does not follow the system light theme, and no theme toggle is provided. Accessibility requirements remain dark-mode contrast, Windows DPI scaling, keyboard navigation, and Reduced Motion. The first implementation uses WPF on .NET 10.
 
 See [Design system](DESIGN.md) for color/typography/spacing tokens, accessibility requirements, and the static conceptual preview (`Identity – Hardware identity overview`, `Profile`, `Environment`, `Hardware Status`, `Local workspace · No remote connection`, `VEIL v0.1.0 · Design preview`). See [Motion specification](MOTION.md) for the non-blocking **Reveal & Shine** launch sequence (`1400 ms`, `ease-out`, Reduced Motion aware).
 
@@ -248,13 +248,13 @@ Provide single-item and batch application of supported local configuration, with
 | Area | Candidate |
 | --- | --- |
 | Core and deployment | Rust |
-| GUI | Native Windows desktop UI; framework TBD |
+| GUI | WPF on .NET 10 |
 | Optional trusted kernel component | WDK / KMDF; feasibility TBD |
 | Configuration | Versioned JSON |
 | Privileged IPC, if needed | Authenticated named pipes with restrictive ACLs |
 | Secret and identifier storage | Windows-provided protected storage |
 | Diagnostics | Structured logs / Windows Event Log |
-| Distribution | Verified package; installer TBD |
+| Distribution | Windows Installer MSI, trusted distribution pending |
 
 Prefer a single user-mode application unless a demonstrated lifecycle requirement justifies a separate service. Do not add a kernel component merely to satisfy a proposed architecture.
 
@@ -283,7 +283,7 @@ Acceptance testing must cover clean installation, existing installation, repeate
 - Whether a trusted kernel component is required and feasible.
 - Profile storage and identity derivation policy.
 - Standalone package versus enterprise image integration.
-- GUI framework and installer format.
+- Native acceptance of the WPF desktop and MSI maintenance workflow.
 - Enterprise review and release verification process.
 
 ## 12. Responsibility

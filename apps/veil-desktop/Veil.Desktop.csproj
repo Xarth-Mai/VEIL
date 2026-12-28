@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <Target Name="PinCollector" BeforeTargets="GetAssemblyAttributes">
+    <Error Condition="!Exists('$(CollectorPath)')" Text="Set CollectorPath to the built x64 veil.exe" />
+    <GetFileHash Files="$(CollectorPath)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="CollectorHash" />
+    </GetFileHash>
+    <ItemGroup>
+      <AssemblyMetadata Include="CollectorSha256" Value="$(CollectorHash)" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <None Include="$(CollectorPath)" Link="veil.exe" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" ExcludeFromSingleFile="true" Condition="Exists('$(CollectorPath)')" />
+  </ItemGroup>
+</Project>

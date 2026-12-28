@@ -3,7 +3,7 @@
 - **Design language:** Quiet Precision
 - **Appearance:** Dark Mode only (Light Mode permanently excluded; no theme toggle)
 - **Desktop direction:** Modern Minimal Desktop + Fluent 2 native interaction
-- **Status:** Design preview (GUI framework intentionally TBD / unbound)
+- **Status:** WPF implementation, visual acceptance pending
 
 This document defines visual tokens, layout rules, component guidelines, and a static conceptual preview for VEIL. All interface examples, labels, and status values are illustrative preview content only and do not represent implemented software or verified capabilities.
 
@@ -122,7 +122,7 @@ Keep the navigation rail compact and calm. Avoid deep sub-menus, marketing banne
 
 ## 5. Implementation notes and open items
 
-- **UI framework:** Intentionally unbound (`TBD`). Evaluate native Windows options without coupling design tokens to one toolkit.
+- **UI framework:** WPF on .NET 10 uses the Windows dark theme, per-monitor DPI, keyboard controls and vector motion. The initial desktop uses Simplified Chinese strings.
 - **Recovery representation:** Any repair or restore controls shown in future designs reflect planned design requirements only, not implemented or verified low-level modification paths.
 - **Verification status:** Dark-mode contrast ratios, DPI scaling matrices, screen-reader announcements, and keyboard tab order have **not** yet been tested in an actual desktop build.
 

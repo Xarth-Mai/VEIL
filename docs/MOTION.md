@@ -2,7 +2,7 @@
 
 - **Signature Motion:** Reveal & Shine
 - **Total duration:** `1400 ms` (`ease-out`)
-- **Status:** Design specification and pure SVG preview
+- **Status:** WPF implementation and pure SVG preview
 
 VEIL's motion reflects **Quiet Precision**: measured, restrained, and functional. Animation clarifies arrival and interaction state without spectacle, delay, or visual fatigue.
 
