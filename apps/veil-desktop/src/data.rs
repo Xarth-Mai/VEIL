@@ -26,9 +26,14 @@ pub fn label(id: &str) -> (&'static str, &'static str) {
         "security.uac_health" => ("用户帐户控制健康状态", "UAC health"),
         "updates.settings_health" => ("自动更新设置健康状态", "Update settings health"),
         "security.vbs" => ("VBS · 基于虚拟化的安全性", "Virtualization-based security"),
-        "security.memory_integrity_running" => {
-            ("HVCI · 内存完整性正在运行", "Memory integrity running")
-        }
+        "security.memory_integrity_configured" => (
+            "HVCI · 已配置内存完整性",
+            "HVCI · Memory integrity configured",
+        ),
+        "security.memory_integrity_running" => (
+            "HVCI · 内存完整性正在运行",
+            "HVCI · Memory integrity running",
+        ),
         "security.dma_protection_available" => ("DMA 保护可用", "DMA protection available"),
         "security.code_integrity_policy" => ("代码完整性策略", "Code integrity policy"),
         "feature.hyper_v" => ("Hyper-V 功能", "Hyper-V"),
@@ -263,10 +268,57 @@ fn readable(s: &str, zh: bool) -> &str {
         _ => s,
     }
 }
+fn explanation(id: &str, zh: bool) -> &'static str {
+    let (cn, en) = match id {
+        "security.memory_integrity_configured" => (
+            "表示系统是否配置了内存完整性。请对照运行状态确认是否生效。",
+            "Check the running state separately to verify that the configured policy is active.",
+        ),
+        "security.memory_integrity_running" => (
+            "表示内存完整性是否正在运行。配置和运行状态可能不同。",
+            "Shows whether memory integrity is currently running. Configuration can differ.",
+        ),
+        "security.secure_boot_available" | "security.dma_protection_available" => (
+            "此项仅报告系统支持的能力，实际启用状态尚未验证。",
+            "This is a capability check. Activation remains unverified.",
+        ),
+        "security.vbs" => (
+            "基于虚拟化的安全性可以已启用但尚未运行。此项为只读。",
+            "VBS can be enabled without running. This check is read-only.",
+        ),
+        "updates.reboot_required" => (
+            "仅反映 Windows 更新的重启请求，与 VEIL 设置调整无关。",
+            "Only Windows Update restart requests are included.",
+        ),
+        "keyboard.cues" => (
+            "显示菜单快捷键下划线。恢复时仅处理 VEIL 记录的当前用户设置。",
+            "Show access key underlines. Restore affects only the recorded preference for this user.",
+        ),
+        "hypervisor.present" => (
+            "显示系统是否检测到虚拟机监控程序。请单独查看 Hyper-V 功能状态。",
+            "Shows hypervisor presence. Check the Hyper-V feature state separately.",
+        ),
+        id if id.starts_with("feature.") => (
+            "可选功能的安装状态不能证明相应服务正在运行。",
+            "Feature installation does not establish runtime status.",
+        ),
+        id if id.starts_with("sleep.") => (
+            "此项为电源能力报告，实际睡眠和唤醒仍需实机测试。",
+            "Power capability only. Verify sleep and resume on the device.",
+        ),
+        _ => return "",
+    };
+    if zh { cn } else { en }
+}
 pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Vec<Row> {
     let (cn, en) = label(&f.id);
     let name = if zh { cn } else { en };
     let mut info = format!("{name}\r\n{}", f.id);
+    let note = explanation(&f.id, zh);
+    if !note.is_empty() {
+        info.push_str("\r\n");
+        info.push_str(note)
+    }
     let expandable = details && f.reads.len() > 1;
     let mut children = Vec::new();
     for read in &f.reads {
@@ -444,5 +496,30 @@ fn report_omits_values_methods_and_diagnostics_even_when_expanded() {
         assert!(!text.contains("secret"));
         assert!(text.contains(if zh { "不一致" } else { "Mismatch" }));
         assert!(text.contains(if zh { "未验证" } else { "unverified" }));
+    }
+}
+
+#[test]
+fn configured_security_does_not_imply_active_or_a_veil_target() {
+    for (id, value) in [
+        ("security.memory_integrity_configured", "true"),
+        ("security.memory_integrity_running", "false"),
+    ] {
+        let f = Field {
+            id: id.into(),
+            original: None,
+            configured: None,
+            rule: Rule::Exact,
+            reads: vec![ReadResult {
+                method: "Win32_DeviceGuard".into(),
+                state: Some(ValueState::Present(value.into())),
+                error: None,
+            }],
+        };
+        assert_eq!(f.summary(), Check::Unconfigured);
+        let row = rows(&f, f.summary(), true, false, false).remove(0);
+        assert_eq!(row.cells[2], "—");
+        assert_eq!(row.cells[3], if value == "true" { "Yes" } else { "No" });
+        assert!(matches(&f, "hvci") && row.detail.contains("running"));
     }
 }

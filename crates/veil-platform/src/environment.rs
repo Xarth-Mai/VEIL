@@ -92,6 +92,7 @@ pub(crate) mod native {
     #[serde(rename_all = "PascalCase")]
     struct Guard {
         virtualization_based_security_status: Option<u32>,
+        security_services_configured: Option<Vec<u32>>,
         security_services_running: Option<Vec<u32>>,
         available_security_properties: Option<Vec<u32>>,
         code_integrity_policy_enforcement_status: Option<u32>,
@@ -210,7 +211,7 @@ pub(crate) mod native {
         }
     }
 
-    const FIELDS: [(&str, &str); 15] = [
+    const FIELDS: [(&str, &str); 16] = [
         ("hypervisor.present", "Win32_ComputerSystem"),
         ("updates.reboot_required", "ISystemInformation"),
         ("security.tpm_version", "Tbsi_GetDeviceInfo"),
@@ -219,6 +220,7 @@ pub(crate) mod native {
         ("security.uac_health", "WscGetSecurityProviderHealth"),
         ("updates.settings_health", "WscGetSecurityProviderHealth"),
         ("security.vbs", "Win32_DeviceGuard"),
+        ("security.memory_integrity_configured", "Win32_DeviceGuard"),
         ("security.memory_integrity_running", "Win32_DeviceGuard"),
         ("security.secure_boot_available", "Win32_DeviceGuard"),
         ("security.dma_protection_available", "Win32_DeviceGuard"),
@@ -255,7 +257,7 @@ pub(crate) mod native {
         let connection = WMIConnection::with_namespace_path(r"ROOT\Microsoft\Windows\DeviceGuard");
         let guard = single::<Guard>(connection.and_then(|conn| {
             conn.raw_query(
-                "SELECT VirtualizationBasedSecurityStatus, SecurityServicesRunning, \
+                "SELECT VirtualizationBasedSecurityStatus, SecurityServicesConfigured, SecurityServicesRunning, \
                             AvailableSecurityProperties, CodeIntegrityPolicyEnforcementStatus \
                             FROM Win32_DeviceGuard",
             )
@@ -264,6 +266,7 @@ pub(crate) mod native {
             Err(e) => std::array::from_fn(|_| e.clone()),
             Ok(row) => [
                 virtualization_state(row.virtualization_based_security_status),
+                capability(row.security_services_configured.as_deref(), 2),
                 capability(row.security_services_running.as_deref(), 2),
                 capability(row.available_security_properties.as_deref(), 2),
                 capability(row.available_security_properties.as_deref(), 3),
