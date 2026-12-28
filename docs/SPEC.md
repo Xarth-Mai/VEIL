@@ -5,7 +5,7 @@
 **Target platform:** Windows 11 23H2 (22631) or newer, x64
 **Audience:** Enterprise IT administrators and authorized endpoint operators
 
-This specification describes proposed capabilities and acceptance criteria. The initial CLI has limited coverage and awaits Windows acceptance testing. All UI layouts and status examples referenced here are static design previews.
+**Planned** identifies a requirement. **Implemented** means a code path exists. **Verified** requires evidence for the stated build, platform, observer and scenario. Unit tests establish comparison behavior only
 
 For implementation contracts, development milestones, concrete test cases and release gates, see the [Development handbook](DEVELOPMENT.md).
 
@@ -13,11 +13,13 @@ For implementation contracts, development milestones, concrete test cases and re
 
 VEIL is a lightweight local toolkit for enterprise hardware identity privacy, inventory and system environment management. Its privacy objective is best-effort reduction of unnecessary disclosure within a declared, supported boundary; unsupported host-wide coverage and privileged-observer limitations must be reported explicitly. It aims to reduce unnecessary disclosure of unique device identifiers in authorized business workflows, while preserving hardware capabilities and supporting predictable endpoint administration.
 
-The privacy boundary must be explicitly defined: a participating enterprise application, managed workspace or supported virtualized environment. A physical Windows host is not assumed to provide an authoritative, globally replaceable hardware identity.
+**Planned — physical host privacy.** Minimize disclosure of persistent global identifiers at the point of access, including offline collection by ordinary applications. Protection must not depend on individual applications opting in, a maintained telemetry destination list, a separate virtual desktop or exclusive use of virtualization hardware. Outbound controls are supplementary
+
+**Current limitation.** The desktop collects selected readings and stores a local configuration. It does not change Windows hardware identities or establish host-wide confidentiality. Report coverage separately for ordinary applications, administrators and kernel components. Confidentiality against arbitrary kernel observers remains unresolved
 
 ### Design principles
 
-- **Stable:** Retain assigned identity profiles across restarts and repairs.
+- **Stable:** Retain the current configuration across restarts and repairs
 - **Consistent:** Compare observations of equivalent attributes within the declared scope.
 - **Derived:** Preserve relevant non-sensitive hardware characteristics and assign stable pseudonymous identifiers rather than inventing arbitrary hardware.
 - **Functional:** Preserve hardware capabilities and normal network operation.
@@ -31,8 +33,8 @@ The privacy boundary must be explicitly defined: a participating enterprise appl
 ### 2.1 Intended capabilities
 
 - Local hardware inventory and identity comparison.
-- Stable pseudonymous identities for participating enterprise applications and supported isolated workspaces.
-- Configuration profiles, deployment health checks, repair and recovery.
+- Stable local assignments with independently measured exposure on the physical host
+- One current configuration, separate component maintenance and recovery
 - Local system capability and security-state reporting.
 - Supported Windows feature and maintenance configuration.
 - Redacted diagnostic reports.
@@ -76,41 +78,44 @@ Exclude PnP device instance IDs, hardware model IDs, bus locations and other loc
 
 Exclude all peripherals, including displays, USB devices, removable storage and Bluetooth accessories, even when they carry globally unique serials. Exclude accounts, applications, browsers, enterprise enrollment, TPM identities, keys and certificates. Preserve normal operation and trust relationships. Aggregate capability checks do not bring these identities into scope
 
-### 3.2 Identity profile
+### 3.2 Current configuration
 
-An identity profile is versioned, persists across restarts and is scoped to an explicitly managed application or environment. Stable identifiers must not disclose original identifiers through trivial transformations. Hardware changes are detected and reported rather than silently regenerating an existing identity.
+Persist one versioned set of random assignments in protected local storage. Reuse it across reads, restarts, upgrades and repairs. Never hard-code replacements or generate identifiers for absent devices. Report hardware changes and ambiguous correlations before reassignment
 
-Physical capabilities are independent of identity presentation. CPU instruction support, memory capacity, storage geometry and GPU functionality must remain accurate where required for operation.
+**Implemented** — 换面纱 (Change Veil) creates or replaces the local set for the current user. The store checks the expected revision on replacement. The existing aliases are local records only. Generating, saving or reading them back does not prove that another process observes them
 
 ### 3.3 Data model
 
-| Field | Meaning |
+| Object | Responsibility |
 | --- | --- |
-| Original | Authorized inventory baseline |
-| Desired | Profile-defined identity or presentation |
-| Observed | Actual value returned by a declared observation source |
-| Scope | Application, workspace or native host |
-| Status | Validation outcome |
-| Provenance | Source and observation time |
+| Module | Group populated fields for a hardware or system category |
+| Field | Define the item, device association, original reference, optional configured target, comparison rule and expected methods |
+| ReadResult | Retain method, raw observation, acquisition state, freshness, error and independently derived comparison |
 
-Original values are sensitive. Restrict access, minimize retention and redact by default in exports and logs.
+Keep acquisition and comparison states separate. Reserve a slot for each expected method. Never merge unrelated devices by field name. Preserve raw evidence for authorized technical inspection, minimize retention and redact sensitive values in exports and logs
 
 ## 4. Consistency and observation
 
-Identity consistency is a P0 requirement within the product's declared privacy boundary.
+### 4.1 Strict all-pass comparison
 
-The validator compares semantically equivalent attributes, not arbitrary strings. A desired value is not evidence that a change has taken effect. The application must distinguish live observations, current persisted metadata, protected original baselines and historical records.
+Compare fresh readings of the same device, field and scope against the configured target. Apply only field-defined equivalence rules, retaining the original representation. Compare opaque identifiers exactly. Unsupported methods abstain only when explicitly inapplicable. A failed expected method never abstains
 
-Read-only inventory may identify discrepancies among supported APIs, WMI/CIM and current system metadata. Differences must be reported with source provenance; system records are not rewritten merely to make observations agree. Legitimate differences in semantics are not failures.
+| Condition in priority order | Summary | Tone |
+| --- | --- | --- |
+| Any applicable mismatch | 不一致 · Mismatch | Red |
+| Failure, invalid evidence, stale data, duplicate source or partially completed check without mismatch | 检查不完整 · Incomplete | Amber |
+| All applicable methods match and at least one applies | Actual value | Green |
+| Applicable methods exist but none has been attempted | — | Gray |
+| No applicable method | 不支持 · Unsupported | Gray |
+| Valid observation without a configured target | Actual value, excluded from consistency totals | Neutral |
 
-| State | Meaning |
-| --- | --- |
-| Native | Native value retained |
-| Consistent | Supported observations agree with the scoped profile |
-| Mismatch | Equivalent observations differ |
-| Unsupported | No supported mechanism exists |
-| Unknown | Observation could not be verified |
-| Pending | Activation, refresh or restart is required |
+Derive the summary once per snapshot and share it across views. A single successful method displays its actual value even on mismatch. Multiple methods start collapsed. In Details, activate the Observed cell or arrow to show each method, value and independent tone. Keep inapplicable methods visible for inspection. Color only the observed result. Omit extra status columns, duplicate labels and pass percentages
+
+### 4.2 Exposure acceptance
+
+Record the field, observer, acquisition method, Windows build, VEIL revision and redacted result. An unauthorized disclosure fails the relevant privacy check even when other methods match. A blocked upload does not establish that local collection was prevented. Missing evidence stays unverified
+
+**Implemented** — Windows build uses registry and WMI observations. It has no configured identity target. This exercises multi-source presentation only. Hardware identifier coverage and Windows 11 acceptance remain pending
 
 ## 5. Architecture
 
@@ -119,11 +124,11 @@ flowchart TD
     GUI[Desktop GUI] --> Core[Identity and Configuration Core]
     GUI --> Deploy[Deployment Manager]
     Core --> Inventory[Read-only Inventory]
-    Core --> Profiles[Scoped Identity Profiles]
+    Core --> Profiles[Current Configuration]
     Core --> System[System Configuration]
     Deploy --> Backend[Supported Platform Interfaces]
     Inventory --> Backend
-    Profiles --> Boundary[Managed Application or Workspace]
+    Profiles --> Store[Protected Local Storage]
     System --> Backend
 ```
 
@@ -133,13 +138,15 @@ Displays identity comparisons, configuration, deployment and diagnostics. Ordina
 
 ### 5.2 Identity and configuration core
 
-Owns profile lifecycle, input validation, comparison, configuration persistence and access control. Avoid unnecessary services or processes.
+Owns the current configuration lifecycle, input validation, comparison, configuration persistence and access control. Avoid unnecessary services or processes.
 
 ### 5.3 Platform backend
 
-Use documented Windows interfaces and supported workspace mechanisms. An optional kernel component may be evaluated for legitimate device inventory or supported platform integration only when a user-mode solution is insufficient. Any such component requires an independently reviewed purpose, a trusted loading path and platform-specific testing.
+Keep collection, configuration and validation in user mode by default. **Planned evaluation only** — Require a documented gap in supported user-mode diagnostics before proposing a software driver. A software driver need not control physical hardware. No replacement OEM driver, dedicated network driver or driver per device is assumed
 
-No unsigned kernel deployment mechanism is currently established. Secure Boot and Windows kernel code integrity are distinct constraints; a missing trusted signing path blocks kernel-component release.
+Any kernel proposal requires a supported Windows interface, least-privilege access, independent review, trusted Microsoft signing for deployment, isolated testing and verified rollback. Exclude vulnerable-driver loading (BYOVD) and signature bypass. Signing establishes eligibility for loading, not privacy coverage
+
+Evaluate built-in network adapters separately for current and permanent address exposure. A changed current address does not establish confidentiality of the permanent address. Do not infer NDIS-wide protection from a single application observation or from kernel execution
 
 ### 5.4 Deployment manager
 
@@ -167,7 +174,7 @@ Handles versioned installation, integrity checks, repair, rollback and uninstall
 
 Provide a unified local interface without requiring a domain controller, MDM server or remote service. Show current state, desired state where applicable, management authority, pending restart and verification outcome.
 
-Supported non-security feature configuration may be applied individually or as a validated profile. Preview changes, require authorization, record results and permit restoration of VEIL-managed settings.
+Only explicitly supported non-security settings may enter a batch adjustment. Preview changes, require authorization, record results and permit restoration of VEIL-managed settings.
 
 | Area | Scope |
 | --- | --- |
@@ -182,17 +189,36 @@ Supported non-security feature configuration may be applied individually or as a
 | Defender / Firewall / UAC / SmartScreen | Report current state and security implications |
 | IPv4 / IPv6 / WinRE | Validate availability |
 
+Treat VBS, HVCI and Hyper-V disabled with VT-d or IOMMU enabled as an externally described test environment only. Never require these settings for startup, label enabled protections as failures or claim a capability is running merely because it is available
+
 Security settings may be managed by authorized external enterprise processes. VEIL does not automate their weakening or bypass their enforcement.
 
 A 100-year update pause is not a supported Windows servicing guarantee. Preserve servicing components and recovery paths; do not make compatibility depend on blocking update endpoints or removing update services.
 
 ## 7. Deployment
 
-Distribute one x64 executable. Installation and removal manage only the current user’s Start menu shortcut. Never rotate configuration during maintenance. Recovery and signed enterprise deployment require separate qualification
+Distribute one x64 executable with no separate GUI runtime or companion collector. **Implemented** — Install and Uninstall manage only the current user’s Start menu shortcut. Keep the program file in place while registered. Maintenance never rotates or removes the current set. Signed deployment, repair and interrupted-operation recovery remain unverified
 
 ## 8. Desktop interface
 
-Follow [Quiet Precision](DESIGN.md). Use Overview, Details, Adjustments and Settings. Only Details has module navigation. Read Again shares one snapshot between Overview and Details. Change Veil requires explicit confirmation and changes only the local set
+Follow [Quiet Precision](DESIGN.md). Use exactly four top-level tabs with Settings at the right. Only Details has a sidebar. No preset, draft, profile history or separate About page
+
+| Page | Contract |
+| --- | --- |
+| 概览 · Overview | Existing mark, wordmark and installation status in one row with checked, matched, mismatched and failed counts. Show selected fields, Read Again, View all, OS build and last read time |
+| 详细信息 · Details | Populated modules with counts, fixed headers, scrolling, resizable columns, bilingual and field-ID search, mismatch filter, selection, copy, export and Technical Details |
+| 系统调整 · Adjustments | Separate configured state, capability and runtime status. Check Again updates diagnostics. Preview current and proposed settings, impact, privileges and restart requirements before confirmation. Record results, support confirmed restoration and recheck changes. Show Restart Required while pending |
+| 设置 · Settings | Confirm installation and removal separately. Enable only the applicable action and disable both while busy or unknown. Include language, appearance, motion, About, copyable build details and third-party licenses |
+
+Use 信息项 (Item), 真实值 (Original), 设定值 (Configured) and 读取值 (Observed) throughout. Navigation, filtering and expansion reuse the snapshot. Keep expensive work asynchronous, distinguish old data after failure and prevent duplicate submissions
+
+Place 换面纱 (Change Veil) only at the lower right of Overview as a secondary action without a refresh icon. Default focus to 取消 (Cancel). Show “将重新生成一套配置，替换当前配置。此操作与安装、卸载无关。” Require 确认更换 (Change Veil) and report the actual outcome
+
+Default to system language, theme and motion. Support Simplified Chinese and English, independent light and dark palettes, high contrast, keyboard focus, assistive technology and Per-Monitor V2. Retain the original logo and [Reveal & Shine](MOTION.md). Respect reduced motion
+
+### 8.1 Lightweight acceptance targets
+
+Target Windows 11 23H2 build 22631 and newer on x64 with `x86_64-pc-windows-msvc`. Prefer GPU rendering with WARP fallback. Pace animation to the display and repaint only on demand at rest. Target a GUI executable ≤ 3 MB, idle working set ≤ 20 MB, near-zero idle CPU and cold start to first paint ≤ 300 ms. Measure the GUI separately from inventory and system tasks. These are targets pending native measurement
 
 ## 9. Technology choices
 
@@ -217,7 +243,7 @@ Prefer a single user-mode application unless a demonstrated lifecycle requiremen
 | P0 | Distinguish GPT disk and partition identities from shared type GUIDs and local numbers. Exclude peripherals and non-global identifiers from privacy totals |
 | P0 | Verify exposure separately from consistency. Unauthorized disclosure fails privacy acceptance. Missing evidence cannot establish protection |
 | P0 | Consistency of supported scoped identity observations |
-| P0 | Stable profiles across restart and repair |
+| P0 | Stable current configuration across restart and repair |
 | P0 | Preservation of hardware capabilities, IPv4/IPv6 and user data |
 | P0 | Clear GUI and reliable diagnostics |
 | P0 | Idempotent redeployment and verified recovery |
@@ -232,11 +258,11 @@ Acceptance testing must cover clean installation, existing installation, repeate
 ## 11. Open decisions
 
 - Qualify the 22631 baseline and later builds.
-- Exact privacy boundary and field support matrix.
+- Verify physical-host exposure per field and observer under section 4.2
 - Whether a trusted kernel component is required and feasible.
-- Profile storage and identity derivation policy.
-- Standalone package versus enterprise image integration.
-- Native acceptance of the native desktop and shortcut lifecycle.
+- Qualify protected storage and recovery of persisted random assignments
+- Qualify trusted single-executable distribution and recovery
+- Desktop and shortcut lifecycle acceptance on Windows 11
 - Enterprise review and release verification process.
 
 ## 12. Responsibility
