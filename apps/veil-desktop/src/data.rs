@@ -1,6 +1,11 @@
 use veil_core::{Snapshot, ValueState, comparison::*};
 pub fn label(id: &str) -> (&'static str, &'static str) {
     match id {
+        "cpu.model" => ("处理器型号", "Processor model"),
+        "cpu.cores" => ("物理核心总数", "Total CPU cores"),
+        "gpu.model" => ("显示适配器型号", "Graphics adapter model"),
+        "board.model" => ("主板型号", "Baseboard model"),
+        "bios.version" => ("固件版本", "Firmware version"),
         "cpu.logical_active" => ("活动逻辑处理器", "Active logical processors"),
         "memory.installed_kib" => ("已安装内存 (KiB)", "Installed memory (KiB)"),
         "firmware.type" => ("固件类型", "Firmware"),
@@ -61,7 +66,7 @@ pub fn group(id: &str) -> &'static str {
         "network" | "ipv4" | "ipv6" => "网络|Network",
         "storage" => "存储|Storage",
         "pnp" if id == "pnp.diskdrive" => "存储|Storage",
-        "pnp" | "display" => "设备|Devices",
+        "gpu" | "pnp" | "display" => "设备|Devices",
         "security" | "feature" | "updates" | "hypervisor" => "安全与功能|Security",
         _ => "系统|System",
     }
@@ -75,9 +80,69 @@ pub fn description(value: Option<String>) -> ValueState {
         Some(v) => ValueState::Present(v),
     }
 }
+pub const SOURCES: [(&str, &str); 10] = [
+    ("windows.build", "Win32_OperatingSystem.BuildNumber"),
+    ("windows.version", "Win32_OperatingSystem.Version"),
+    ("system.manufacturer", "Win32_ComputerSystem.Manufacturer"),
+    ("system.model", "Win32_ComputerSystem.Model"),
+    ("cpu.model", "Win32_Processor.Name"),
+    ("cpu.cores", "Win32_Processor.NumberOfCores"),
+    ("memory.installed_kib", "Win32_PhysicalMemory.Capacity"),
+    ("board.model", "Win32_BaseBoard.Product"),
+    ("bios.version", "Win32_BIOS.SMBIOSBIOSVersion"),
+    ("gpu.model", "Win32_VideoController.Name"),
+];
+pub type Readings = [ValueState; SOURCES.len()];
+pub fn total(values: impl Iterator<Item = Option<u64>>, unit: u64) -> ValueState {
+    let mut sum = 0u64;
+    for value in values {
+        let Some(n) = value else {
+            return ValueState::Missing;
+        };
+        if n == 0 || n % unit != 0 {
+            return ValueState::Invalid;
+        }
+        let Some(next) = sum.checked_add(n) else {
+            return ValueState::Invalid;
+        };
+        sum = next;
+    }
+    if sum == 0 {
+        ValueState::Missing
+    } else {
+        ValueState::Present((sum / unit).to_string())
+    }
+}
+pub fn models(values: impl Iterator<Item = Option<String>>) -> ValueState {
+    let mut names = vec![];
+    for value in values {
+        match description(value) {
+            ValueState::Present(v) => names.push(v),
+            error => return error,
+        }
+    }
+    names.sort();
+    description((!names.is_empty()).then(|| names.join(" · ")))
+}
+#[test]
+fn inventory_aggregates_do_not_silently_drop_missing_modules() {
+    use ValueState::*;
+    assert_eq!(
+        total([Some(2048), Some(1024)].into_iter(), 1024),
+        Present("3".into())
+    );
+    assert_eq!(total([Some(2048), None].into_iter(), 1024), Missing);
+    assert_eq!(total([Some(1025)].into_iter(), 1024), Invalid);
+    assert_eq!(total([Some(u64::MAX), Some(2)].into_iter(), 1), Invalid);
+    assert_eq!(
+        models([Some("B".into()), Some("A".into())].into_iter()),
+        Present("A · B".into())
+    );
+    assert_eq!(models([None, Some("A".into())].into_iter()), Missing);
+}
 pub fn modules(
     snapshot: Snapshot,
-    system: [ValueState; 4],
+    system: Readings,
     cues: ValueState,
     managed: bool,
     old: &[Module],
@@ -113,7 +178,10 @@ pub fn modules(
                     None
                 };
                 fields.push(Field {
-                    rule: if id == "windows.build" {
+                    rule: if matches!(
+                        id.as_str(),
+                        "windows.build" | "memory.installed_kib" | "cpu.cores"
+                    ) {
                         Rule::Unsigned
                     } else {
                         Rule::Exact
@@ -151,15 +219,7 @@ pub fn modules(
         let stale = o.freshness != veil_core::Freshness::Fresh;
         add(o.field, o.source, o.value_state, stale)
     }
-    for ((id, source), state) in [
-        ("windows.build", "Win32_OperatingSystem.BuildNumber"),
-        ("windows.version", "Win32_OperatingSystem.Version"),
-        ("system.manufacturer", "Win32_ComputerSystem.Manufacturer"),
-        ("system.model", "Win32_ComputerSystem.Model"),
-    ]
-    .into_iter()
-    .zip(system)
-    {
+    for ((id, source), state) in SOURCES.into_iter().zip(system) {
         add(id.into(), source.into(), state, false)
     }
     add(
@@ -211,6 +271,7 @@ mod tests {
                 platform_build: None,
                 observations: vec![
                     item("windows.build"),
+                    item("memory.installed_kib"),
                     item("network.interface"),
                     item("network.interface"),
                 ],
@@ -220,13 +281,25 @@ mod tests {
                 description(Some("10.0.22631".into())),
                 description(None),
                 description(Some("Model A".into())),
+                ValueState::Missing,
+                ValueState::Missing,
+                ValueState::Failed,
+                ValueState::Missing,
+                ValueState::Missing,
+                ValueState::Missing,
             ],
             ValueState::Present("false".into()),
             true,
             &[],
         );
         let f = &data[0].fields[0];
-        assert_eq!(data[1].fields.len(), 2);
+        let memory = &data[1].fields[0];
+        assert_eq!(memory.reads.len(), 2);
+        assert_eq!(memory.summary(), Check::Incomplete);
+        let expanded = rows(memory, memory.summary(), true, true, true);
+        assert_eq!(expanded[1].cells[3], "22631");
+        assert_eq!(expanded[2].cells[3], "读取失败");
+        assert_eq!(data[2].fields.len(), 2);
         assert_eq!(f.reads.len(), 2);
         assert_eq!(observed(f, f.summary(), true), "检查不完整");
         assert_eq!(f.check(&f.reads[0]), Check::Unconfigured);
@@ -354,6 +427,20 @@ pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Ve
                         "注册表"
                     } else {
                         "Registry"
+                    }
+                }
+                "Win32_PhysicalMemory.Capacity" => {
+                    if zh {
+                        "内存模块合计 (KiB)"
+                    } else {
+                        "Module total (KiB)"
+                    }
+                }
+                "GetPhysicallyInstalledSystemMemory" => {
+                    if zh {
+                        "系统报告 (KiB)"
+                    } else {
+                        "System total (KiB)"
                     }
                 }
                 "Win32_OperatingSystem.BuildNumber" => "WMI",

@@ -47,7 +47,7 @@ fn tr(zh: bool, s: &str) -> &str {
 }
 struct Capture {
     snapshot: Snapshot,
-    system: [ValueState; 4],
+    system: Readings,
     cues: ValueState,
     managed: Option<Journal>,
 }

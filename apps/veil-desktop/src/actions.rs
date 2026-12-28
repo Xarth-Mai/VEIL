@@ -99,7 +99,7 @@ fn set_cues(enable: bool) -> Result<()> {
     }
     Ok(())
 }
-pub fn system_info(tx: std::sync::mpsc::Sender<[ValueState; 4]>) {
+pub fn system_info(tx: std::sync::mpsc::Sender<super::data::Readings>) {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "PascalCase")]
     struct Os {
@@ -138,6 +138,65 @@ pub fn system_info(tx: std::sync::mpsc::Sender<[ValueState; 4]>) {
         let pc = rows.remove(0);
         values[2] = super::data::description(pc.manufacturer);
         values[3] = super::data::description(pc.model);
+    }
+    use super::data::{models, total};
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "PascalCase")]
+    struct Processor {
+        name: Option<String>,
+        number_of_cores: Option<u32>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Memory {
+        #[serde(rename = "Capacity")]
+        capacity: Option<u64>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Board {
+        #[serde(rename = "Product")]
+        product: Option<String>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Firmware {
+        #[serde(rename = "SMBIOSBIOSVersion")]
+        version: Option<String>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Video {
+        #[serde(rename = "Name")]
+        name: Option<String>,
+    }
+    if tx.send(values.clone()).is_err() {
+        return;
+    }
+    if let Ok(rows) = conn.raw_query::<Processor>("SELECT Name, NumberOfCores FROM Win32_Processor")
+    {
+        values[5] = total(rows.iter().map(|p| p.number_of_cores.map(u64::from)), 1);
+        values[4] = models(rows.into_iter().map(|p| p.name));
+    }
+    if tx.send(values.clone()).is_err() {
+        return;
+    }
+    if let Ok(rows) = conn.raw_query::<Memory>("SELECT Capacity FROM Win32_PhysicalMemory") {
+        values[6] = total(rows.into_iter().map(|m| m.capacity), 1024);
+    }
+    if tx.send(values.clone()).is_err() {
+        return;
+    }
+    if let Ok(rows) = conn.raw_query::<Board>("SELECT Product FROM Win32_BaseBoard") {
+        values[7] = models(rows.into_iter().map(|b| b.product));
+    }
+    if tx.send(values.clone()).is_err() {
+        return;
+    }
+    if let Ok(rows) = conn.raw_query::<Firmware>("SELECT SMBIOSBIOSVersion FROM Win32_BIOS") {
+        values[8] = models(rows.into_iter().map(|b| b.version));
+    }
+    if tx.send(values.clone()).is_err() {
+        return;
+    }
+    if let Ok(rows) = conn.raw_query::<Video>("SELECT Name FROM Win32_VideoController") {
+        values[9] = models(rows.into_iter().map(|v| v.name));
     }
     let _ = tx.send(values);
 }

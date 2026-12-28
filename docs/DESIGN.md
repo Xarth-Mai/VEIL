@@ -30,7 +30,7 @@ Each Module contains Fields. Register a ReadResult slot for every expected metho
 
 A single successful method shows its actual value even on mismatch. For multiple methods show the summary with a disclosure arrow in Details. Start collapsed and show individual values and tones on expansion. Explicitly unsupported methods abstain. Failure never counts as agreement. Do not show rates, extra columns or repeated badges. A match describes only the methods checked
 
-Overview and Details share a snapshot. Search, filter, expansion and navigation never collect data. Windows build uses the registry and WMI. The other collectors currently have one method per item. Scoped aliases are never inferred from host readings
+Overview and Details share a snapshot. Search, filter, expansion and navigation never collect data. Windows build uses the registry and WMI. Installed memory uses the system total and the sum of reported module capacities in KiB. Both observations can share a firmware source. Scoped aliases are never inferred from host readings
 
 ## Presentation targets
 

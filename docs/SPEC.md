@@ -115,7 +115,7 @@ Derive the summary once per snapshot and share it across views. A single success
 
 Record the field, observer, acquisition method, Windows build, VEIL revision and redacted result. An unauthorized disclosure fails the relevant privacy check even when other methods match. A blocked upload does not establish that local collection was prevented. Missing evidence stays unverified
 
-**Implemented** — Windows build uses registry and WMI observations. It has no configured identity target. This exercises multi-source presentation only. Hardware identifier coverage and Windows 11 acceptance remain pending
+**Implemented** — Windows build uses registry and WMI observations. Installed memory uses a system total and a WMI module total. Neither has a configured identity target. This exercises multi-source presentation only. Hardware identifier coverage and Windows 11 acceptance remain pending
 
 ## 5. Architecture
 
