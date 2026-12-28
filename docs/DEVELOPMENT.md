@@ -1,8 +1,8 @@
 # VEIL — Development handbook
 
 **Version:** 0.2 draft  
-**Status:** Desktop and MSI development build, native acceptance pending
-**Target:** Windows 11 x64, explicitly tested builds only  
+**Status:** Native desktop development build, native acceptance pending
+**Target:** Windows 11 23H2 (22631) or newer, x64, explicitly tested builds only
 **Audience:** Maintainers and authorized enterprise IT teams
 
 Read [Product specification](SPEC.md), [Design system](DESIGN.md), [Motion specification](MOTION.md), and [Responsible use](RESPONSIBLE-USE.md) alongside this handbook.
@@ -54,7 +54,7 @@ VEIL/
     veil-platform/    # Windows adapters and protected local storage
     veil-cli/         # command-line entry point
   apps/
-    veil-desktop/     # WPF desktop, CLI client
+    veil-desktop/     # Rust desktop using core and platform directly
   tests/
     fixtures/         # synthetic and redacted data
     integration/
@@ -64,7 +64,7 @@ VEIL/
 
 Core must not depend on Windows APIs or UI. Platform owns operating-system calls. CLI and GUI use the same core contracts. Add a separate service/protocol crate only after a persistent, authorized application integration or administrative lifecycle actually requires it. No custom driver is needed for the initial milestone.
 
-Preferred foundations: Rust, Windows bindings via the `windows` crate, Serde for versioned JSON, structured diagnostics, and platform-provided protected storage. Pin the toolchain and resolved dependencies in version control; minimize direct dependencies and document their purpose. Use WPF for the Windows client. It provides native controls, vector clips and animation without a separate browser runtime.
+Preferred foundations: Rust, Windows bindings via the `windows` crate, Serde for versioned JSON, structured diagnostics, and platform-provided protected storage. Pin the toolchain and resolved dependencies in version control; minimize direct dependencies and document their purpose.
 
 ## 3. Domain model
 
@@ -196,11 +196,9 @@ No kernel module is planned for the initial release. Any later legitimate integr
 
 ## 9. Deployment and recovery
 
-**M4 development package** — Distribute only the x64 MSI. The desktop and CLI are internal components of the same installation. With Python 3, wixl and msitools on Linux run `python3 packaging/build.py INPUT_DIR OUTPUT_DIR` against an isolated directory containing the matching Windows x64 `Veil.Desktop.exe` and `veil.exe`. The builder inspects MSI scope, architecture, transaction sequence and file ownership and compares the extracted payload to the inputs. The printed hash identifies the artifact, without authenticating its publisher
+**Implemented** — One x64 executable with embedded icon and manifest. Settings registers a per-user Start menu link to the current file and refuses to remove links pointing elsewhere. Preserve the configuration on uninstall
 
-The unsigned test MSI uses Windows Installer standard actions in Program Files. Windows Installer owns rollback, maintenance and removal. It never creates or deletes user credentials. Do not install over a different build with the same product version. Upgrades, signed distribution, interrupted maintenance and native recovery still require validation
-
-Implement standalone deployment first. Use the same validated package for any future enterprise image integration. Treat package trust and profile continuity as independent gates.
+**Planned** — Enterprise maintenance and interrupted operation recovery remain release gates
 
 Lifecycle: Absent -> Installing -> Ready -> Repairing -> Ready, with Failed and RecoveryRequired for incomplete operations. Activation of an application profile is separate from installation.
 
@@ -221,19 +219,9 @@ Do not ship a production installer until the distribution trust path, upgrade be
 
 ## 10. Desktop implementation
 
-**Implemented** — The WPF client checks the adjacent collector against the SHA-256 value embedded at publish time. It uses fixed arguments, bounded output and a 20-second timeout per invocation. Only an explicit draft operation writes a credential. An uncertain write requires a new read before retry. Inventory refresh and cancellation never request rotation
+**Implemented** — Rust and windows-rs with a Win32 message loop, Direct2D, DirectWrite and a native report list. See [Design](DESIGN.md) for the field comparison contract. Inventory runs on a worker. Installation, user preferences and current local configuration are separate from collection
 
-Run `dotnet run --project tests/desktop` for cross-platform contract checks. The desktop requires the x64 .NET 10 Desktop Runtime. The package view reports registration and hands maintenance to Windows. A matching file digest does not establish a trusted publisher or authorize an installation
-
-Keep the existing [Quiet Precision design system](DESIGN.md) and [Reveal & Shine motion](MOTION.md). Dark Mode only. Respect keyboard navigation, DPI scaling, contrast and Reduced Motion. The 1400 ms launch motion must not impose a mandatory loading delay.
-
-| Page | Required behavior |
-| --- | --- |
-| Identity | Grouped inventory; original restricted, desired scoped, observed and status; refresh, filters, provenance, redacted copy/export |
-| Deployment | Package and profile revision, verified health, operation preview, install/repair/restore/uninstall and actionable failures |
-| System | Actual environment state, capability, management authority, freshness and restart indication |
-
-Bind views to typed snapshots; do not populate successful statuses from mock data in a production build. Long operations run outside the UI thread and expose cancellation where safe. Do not elevate the entire GUI. Do not add a control for an unsupported or out-of-scope operation.
+**Verification pending** — Build from a Visual Studio x64 developer shell as described in the README. Run `./tests/windows/desktop.ps1 path/to/VEIL.exe` on an isolated Windows desktop for a read-only smoke test. The script measures the combined process after collection. Record isolated first paint, idle GUI and GPU fallback separately
 
 ## 11. Test strategy
 
@@ -267,10 +255,10 @@ Each result records build, architecture, VEIL revision, test ID, outcome, redact
 | M2 — Identity | Scoped profile store, protected mappings, validator | T03–T07 pass for declared application scope |
 | M3 — Integration | Authorized local application interface if justified | T04, T08 pass; independent access-control review |
 | M4 — Deployment | Package verification, journal, repair and recovery | T09–T12 pass on the supported test baseline |
-| M5 — Desktop | Three views, design tokens, launch motion | T13 passes; UI shows real verified states |
+| M5 — Desktop | Four views, design tokens, launch motion | T13 passes; UI shows real verified states |
 | M6 — Release | Supported build matrix, evidence register, operator guide | All applicable P0 tests pass; no unresolved P0 limitations |
 
-CI baseline: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and a Windows x64 build. CI also publishes the WPF pair, reads actual Rust JSON through the desktop contract, and checks MSI contents. On a push to main, a separate disposable Windows runner rehearses an explicit MSI transaction rollback before exercising installation, UI navigation, a single confirmed rotation, missing-file repair, repeat repair and profile preservation after uninstall. It refuses an existing installation directory or a nonempty draft store. The test deliberately moves the installed test collector and must never run on a production host. Native hardware and interrupted deployment evidence require a dedicated test environment; a hosted CI success is not sufficient.
+CI runs formatting, Clippy, workspace tests, the Windows x64 release build and a native desktop smoke test. The artifact is unsigned
 
 Every change includes relevant tests, updates to affected contracts, and a redaction and privilege review. Keep pull requests small. Do not create placeholder drivers, empty service abstractions or speculative extension points.
 
@@ -278,24 +266,23 @@ Every change includes relevant tests, updates to affected contracts, and a redac
 
 | Target | Qualification | Evidence required before release |
 | --- | --- | --- |
-| Linux x64 development host | Build and synthetic checks only | Rust tests, cross-target checks, desktop contract tests and matching MSI payloads |
-| Hosted Windows x64 | CI configured, no acceptance implied | Record the job URL and exact commit, rollback, install, UI, rotation, repair and removal outcomes |
+| Linux x64 development host | Build and synthetic checks only | Rust tests, cross-target checks, desktop contract tests and PE inspection |
+| Hosted Windows x64 | CI configured, no acceptance implied | Record the job URL and exact commit, navigation results and resource measurements |
 | Windows 11 x64 enterprise test estate | No build qualified | Record build and edition, relevant device matrix, operator authorization and all applicable T01–T14 results |
 
-For each candidate use a new evidence register alongside the build artifacts. Record the revision, SHA-256 digests, architecture, OS build, reviewer, test ID, result and redacted evidence location. Use Pass, Fail, NotRun or Blocked. A hosted MSI rollback rehearsal does not simulate a power interruption. A revision increment alone does not demonstrate application delivery. Never mark missing evidence as Pass
+For each candidate use a new evidence register alongside the build artifacts. Record the revision, SHA-256 digests, architecture, OS build, reviewer, test ID, result and redacted evidence location. Use Pass, Fail, NotRun or Blocked. A revision increment alone does not demonstrate application delivery. Never mark missing evidence as Pass
 
 ### Operator recovery
 
-1. Verify the enterprise source and candidate identity before opening a package. Unsigned development packages remain restricted to disposable authorized test machines. Preserve the original MSI and record the existing non-secret profile revision
-2. Close VEIL before maintenance. Confirm that the Windows Installer registration and installation path belong to this build. If either is ambiguous, stop without changing files
-3. For missing components, run Windows Installer repair with the original package. Recheck collector pairing, profile revision, inventory and native device operation. A failed or interrupted repair requires Windows Installer recovery or enterprise IT review before another attempt
-4. On removal use Programs and Features. Check that the two executables and Start menu entry are gone. Drafts stay in the current user's credential store. Do not delete them as part of automatic cleanup
+1. Verify the enterprise source and candidate identity before opening a package. Unsigned development packages remain restricted to disposable authorized test machines. Preserve the original executable and record the existing non-secret profile revision
+2. Use Settings to remove the shortcut before moving the executable. Resolve unexpected shortcut targets manually
+3. Use Adjustments to restore the recorded access key preference before removing the program. Preserve credentials independently
 
 ## 13. Open decisions and hard blockers
 
 - Select the first Windows 11 x64 build after confirming availability and support in the authorized test estate.
 - Confirm the actual participating application or isolated workspace and its data-flow requirements. Without this, there is no validated identity presentation boundary.
-- Qualify WPF accessibility, runtime availability and MSI recovery on the supported Windows build.
+- Qualify native accessibility, rendering fallback and recovery on the supported Windows build.
 - Agree on sensitive profile retention, recovery and authorized scope enrollment.
 - Establish a trusted distribution path before production rollout.
 - General host-wide substitution and confidentiality against arbitrary kernel inspection remain unsupported. Lack of a trusted driver signing path blocks any custom kernel release.

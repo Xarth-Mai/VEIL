@@ -244,6 +244,19 @@ name = "veil-core"
 version = "0.1.0"
 
 [[package]]
+name = "veil-desktop"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "veil-core",
+ "veil-platform",
+ "windows",
+ "windows-numerics",
+ "windows-sys",
+ "wmi",
+]
+
+[[package]]
 name = "veil-platform"
 version = "0.1.0"
 dependencies = [

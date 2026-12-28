@@ -2,7 +2,7 @@
 
 - **Signature Motion:** Reveal & Shine
 - **Total duration:** `1400 ms` (`ease-out`)
-- **Status:** WPF implementation and pure SVG preview
+- **Status:** Direct2D implementation and pure SVG preview
 
 VEIL's motion reflects **Quiet Precision**: measured, restrained, and functional. Animation clarifies arrival and interaction state without spectacle, delay, or visual fatigue.
 
@@ -48,7 +48,7 @@ All interaction transitions inherit the same Reduced Motion respect and non-bloc
 ## 4. Technical notes and verification limits
 
 - The preview SVG encodes pure CSS `@keyframes` inside `<style>` with zero JavaScript, zero external resources, and exact path geometry copied from [`assets/logo.svg`](../assets/logo.svg).
-- **Reveal & Shine** targets VEIL's **Dark Mode only** palette (`#10141C` canvas, `#64748B` mark, `#CBD5E1` wordmark and highlight); Light Mode is permanently excluded.
+- Keep the original SVG preview background. The desktop uses the active theme behind the mark
 - Non-animated SVG rasterizers fall back to the resting mark and wordmark by default.
 - Frame pacing, GPU compositing smoothness, and native Windows Reduced Motion integration have **not** yet been tested inside a desktop application build.
 

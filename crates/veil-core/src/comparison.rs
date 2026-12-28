@@ -48,7 +48,7 @@ impl Field {
     pub fn check(&self, read: &ReadResult) -> Check {
         use Check::*;
         let actual = match &read.state {
-            Some(ValueState::Unsupported) => return Unsupported,
+            Some(ValueState::Unsupported) if read.error.is_none() => return Unsupported,
             None if read.error.is_none() => return Unread,
             Some(ValueState::Present(s)) if !s.trim().is_empty() && read.error.is_none() => s,
             _ => return Incomplete,
@@ -137,4 +137,25 @@ fn strict_comparison_keeps_raw_evidence() {
     assert_eq!(f.summary(), Mismatch);
     f.configured = None;
     assert_eq!(f.summary(), Unconfigured);
+}
+
+#[test]
+fn all_pass_matrix_is_order_independent() {
+    use Check::*;
+    for (a, b, expected) in [
+        (Unsupported, Unsupported, Unsupported),
+        (Unsupported, Unread, Unread),
+        (Unsupported, Match, Match),
+        (Unread, Match, Incomplete),
+        (Match, Match, Match),
+        (Incomplete, Match, Incomplete),
+        (Incomplete, Unread, Incomplete),
+        (Unconfigured, Unsupported, Unconfigured),
+        (Mismatch, Incomplete, Mismatch),
+        (Mismatch, Unread, Mismatch),
+        (Mismatch, Match, Mismatch),
+    ] {
+        assert_eq!(aggregate([a, b]), expected);
+        assert_eq!(aggregate([b, a]), expected);
+    }
 }

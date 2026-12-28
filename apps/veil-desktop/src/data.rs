@@ -1,0 +1,361 @@
+use veil_core::{Snapshot, ValueState, comparison::*};
+pub fn label(id: &str) -> (&'static str, &'static str) {
+    match id {
+        "cpu.logical_active" => ("活动逻辑处理器", "Active logical processors"),
+        "memory.installed_kib" => ("已安装内存 (KiB)", "Installed memory (KiB)"),
+        "firmware.type" => ("固件类型", "Firmware"),
+        "storage.logical_drives" => ("逻辑驱动器", "Logical drives"),
+        "display.monitors" => ("显示器", "Monitors"),
+        "ipv4.interfaces" => ("IPv4 接口", "IPv4 interfaces"),
+        "ipv6.interfaces" => ("IPv6 接口", "IPv6 interfaces"),
+        "network.interface" => ("网络接口", "Network interface"),
+        "pnp.diskdrive" => ("磁盘设备", "Disk devices"),
+        "pnp.display" => ("显示适配器", "Display adapters"),
+        "pnp.usb" => ("USB 类设备", "USB devices"),
+        "pnp.bluetooth" => ("蓝牙类设备", "Bluetooth devices"),
+        "pnp.media" => ("多媒体设备", "Media devices"),
+        "pnp.battery" => ("电池类设备", "Batteries"),
+        "hypervisor.present" => ("检测到虚拟机监控程序", "Hypervisor present"),
+        "updates.reboot_required" => ("Windows 更新需重启", "Restart required by Update"),
+        "security.tpm_version" => ("TPM 版本", "TPM version"),
+        "security.secure_boot_available" => {
+            ("Secure Boot · 安全启动能力", "Secure Boot capability")
+        }
+        "security.firewall_health" => ("防火墙健康状态", "Firewall health"),
+        "security.antivirus_health" => ("病毒防护健康状态", "Antivirus health"),
+        "security.uac_health" => ("用户帐户控制健康状态", "UAC health"),
+        "updates.settings_health" => ("自动更新设置健康状态", "Update settings health"),
+        "security.vbs" => ("VBS · 基于虚拟化的安全性", "Virtualization-based security"),
+        "security.memory_integrity_running" => {
+            ("HVCI · 内存完整性正在运行", "Memory integrity running")
+        }
+        "security.dma_protection_available" => ("DMA 保护可用", "DMA protection available"),
+        "security.code_integrity_policy" => ("代码完整性策略", "Code integrity policy"),
+        "feature.hyper_v" => ("Hyper-V 功能", "Hyper-V"),
+        "feature.wsl" => (
+            "适用于 Linux 的 Windows 子系统",
+            "Windows Subsystem for Linux",
+        ),
+        "feature.virtual_machine_platform" => ("虚拟机平台", "Virtual Machine Platform"),
+        "windows.build" => ("Windows 内部版本", "Windows build"),
+        "sleep.s3" => ("S3 睡眠支持", "S3 sleep"),
+        "sleep.s4" => ("S4 休眠支持", "S4 hibernation"),
+        "sleep.modern_standby" => ("现代待机支持", "Modern standby"),
+        "cpu.firmware_virtualization_reported" => ("固件虚拟化报告值", "Firmware virtualization"),
+        "keyboard.cues" => ("显示快捷键下划线", "Access key underlines"),
+        _ => ("其他信息", "Other information"),
+    }
+}
+pub fn group(id: &str) -> &'static str {
+    match id.split('.').next().unwrap_or_default() {
+        "cpu" => "处理器|Processor",
+        "memory" => "内存|Memory",
+        "network" | "ipv4" | "ipv6" => "网络|Network",
+        "storage" => "存储|Storage",
+        "pnp" if id == "pnp.diskdrive" => "存储|Storage",
+        "pnp" | "display" => "设备|Devices",
+        "security" | "feature" | "updates" | "hypervisor" => "安全与功能|Security",
+        _ => "系统|System",
+    }
+}
+pub fn modules(
+    snapshot: Snapshot,
+    second: ValueState,
+    cues: ValueState,
+    managed: bool,
+    old: &[Module],
+) -> Vec<Module> {
+    let mut modules = Vec::<Module>::new();
+    let mut add = |id: String, method: String, state: ValueState, stale: bool| {
+        let name = group(&id);
+        let i = modules
+            .iter()
+            .position(|m| m.name == name)
+            .unwrap_or_else(|| {
+                modules.push(Module {
+                    name,
+                    fields: vec![],
+                });
+                modules.len() - 1
+            });
+        let fields = &mut modules[i].fields;
+        let singleton = id != "network.interface";
+        let index = fields
+            .iter()
+            .position(|f| singleton && f.id == id)
+            .unwrap_or_else(|| {
+                let controlled = id == "keyboard.cues" && managed;
+                let original = if controlled {
+                    Some("false".into())
+                } else if singleton {
+                    old.iter()
+                        .flat_map(|m| &m.fields)
+                        .find(|f| f.id == id)
+                        .and_then(|f| f.original.clone())
+                        .or_else(|| match &state {
+                            ValueState::Present(v) if !stale => Some(v.clone()),
+                            _ => None,
+                        })
+                } else {
+                    None
+                };
+                fields.push(Field {
+                    rule: if id == "windows.build" {
+                        Rule::Unsigned
+                    } else {
+                        Rule::Exact
+                    },
+                    id,
+                    original,
+                    configured: controlled.then(|| "true".into()),
+                    reads: vec![],
+                });
+                fields.len() - 1
+            });
+        let error = if stale {
+            Some("Stale".into())
+        } else {
+            match &state {
+                ValueState::Present(_) | ValueState::Unsupported => None,
+                status => Some(format!("{status:?}")),
+            }
+        };
+        fields[index].reads.push(ReadResult {
+            method,
+            state: Some(state),
+            error,
+        });
+    };
+    for o in snapshot.observations {
+        let stale = o.freshness != veil_core::Freshness::Fresh;
+        add(o.field, o.source, o.value_state, stale)
+    }
+    add(
+        "windows.build".into(),
+        "Win32_OperatingSystem.BuildNumber".into(),
+        second,
+        false,
+    );
+    add(
+        "keyboard.cues".into(),
+        "SystemParametersInfoW".into(),
+        cues,
+        false,
+    );
+    modules
+}
+pub fn observed(f: &Field, check: Check, zh: bool) -> &str {
+    match (check, zh) {
+        (Check::Mismatch, true) => "不一致",
+        (Check::Mismatch, false) => "Mismatch",
+        (Check::Incomplete, true) => "检查不完整",
+        (Check::Incomplete, false) => "Incomplete",
+        (Check::Unread, _) => "—",
+        (Check::Unsupported, true) => "不支持",
+        (Check::Unsupported, false) => "Unsupported",
+        _ => f.reads.iter().find_map(ReadResult::raw).unwrap_or("—"),
+    }
+}
+pub fn matches(f: &Field, q: &str) -> bool {
+    let (cn, en) = label(&f.id);
+    cn.contains(q) || en.to_lowercase().contains(q) || f.id.contains(q)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::UNIX_EPOCH;
+    use veil_core::*;
+    #[test]
+    fn unconfigured_build_keeps_both_sources_and_no_false_pass() {
+        let item = |id: &str| Observation {
+            device_ref: None,
+            field: id.into(),
+            semantic: Semantic::RuntimeState,
+            source: "registry".into(),
+            scope: "host".into(),
+            value_state: ValueState::Present("22631".into()),
+            observed_at: UNIX_EPOCH,
+            freshness: Freshness::Fresh,
+        };
+        let data = modules(
+            Snapshot {
+                schema_version: 1,
+                capture_id: "1".into(),
+                captured_at: UNIX_EPOCH,
+                platform_build: None,
+                observations: vec![
+                    item("windows.build"),
+                    item("network.interface"),
+                    item("network.interface"),
+                ],
+            },
+            ValueState::Failed,
+            ValueState::Present("false".into()),
+            true,
+            &[],
+        );
+        let f = &data[0].fields[0];
+        assert_eq!(data[1].fields.len(), 2);
+        assert_eq!(f.reads.len(), 2);
+        assert_eq!(observed(f, f.summary(), true), "检查不完整");
+        assert_eq!(f.check(&f.reads[0]), Check::Unconfigured);
+        assert!(matches(f, "内部") && matches(f, "windows.build") && matches(f, "build"));
+        let cues = &data[0].fields[1];
+        assert_eq!(observed(cues, cues.summary(), false), "Mismatch");
+    }
+}
+
+pub struct Row {
+    pub cells: [String; 4],
+    pub status: Check,
+    pub detail: String,
+    pub expand: Option<String>,
+}
+fn readable(s: &str, zh: bool) -> &str {
+    match (s, zh) {
+        ("true", true) => "是",
+        ("false", true) => "否",
+        ("true", false) => "Yes",
+        ("false", false) => "No",
+        ("Enabled", true) => "已启用",
+        ("Disabled", true) => "已禁用",
+        ("Absent", true) => "未安装",
+        ("Running", true) => "正在运行",
+        ("EnabledNotRunning", true) => "已启用，未运行",
+        ("EnabledNotRunning", false) => "Enabled, not running",
+        ("Good", true) => "正常",
+        ("Poor", true) => "需检查",
+        ("Snoozed", true) => "已暂停",
+        ("Off", true) => "关闭",
+        ("Enforced", true) => "强制执行",
+        ("Audit", true) => "审核",
+        _ => s,
+    }
+}
+pub fn rows(f: &Field, status: Check, details: bool, open: bool, zh: bool) -> Vec<Row> {
+    let (cn, en) = label(&f.id);
+    let name = if zh { cn } else { en };
+    let mut info = format!("{name}\r\n{}", f.id);
+    let expandable = details && f.reads.len() > 1;
+    let mut children = Vec::new();
+    for read in &f.reads {
+        let result = f.check(read);
+        let raw = read.raw().unwrap_or(match result {
+            Check::Unsupported => {
+                if zh {
+                    "不支持"
+                } else {
+                    "Unsupported"
+                }
+            }
+            Check::Unread => "—",
+            _ => {
+                if zh {
+                    "读取失败"
+                } else {
+                    "Read Failed"
+                }
+            }
+        });
+        info.push_str(&format!(
+            "\r\n{}    {raw}    {:?}    {:?}    {}",
+            read.method,
+            read.state,
+            result,
+            read.error.as_deref().unwrap_or("")
+        ));
+        if expandable && open {
+            let source = match read.method.as_str() {
+                "CurrentBuildNumber" => {
+                    if zh {
+                        "注册表"
+                    } else {
+                        "Registry"
+                    }
+                }
+                "Win32_OperatingSystem.BuildNumber" => "WMI",
+                s => s,
+            };
+            let child_info = format!(
+                "{name}   {}\r\n{}    {raw}    {:?}    {:?}   {}",
+                f.id,
+                read.method,
+                read.state,
+                result,
+                read.error.as_deref().unwrap_or("")
+            );
+            children.push(Row {
+                cells: [
+                    format!("      {source}"),
+                    String::new(),
+                    String::new(),
+                    if read.error.as_deref() == Some("Stale") {
+                        if zh {
+                            "旧数据".into()
+                        } else {
+                            "Stale".into()
+                        }
+                    } else {
+                        raw.into()
+                    },
+                ],
+                status: result,
+                detail: child_info,
+                expand: None,
+            });
+        }
+    }
+    let arrow = if !expandable {
+        ""
+    } else if open {
+        "▾  "
+    } else {
+        "▸  "
+    };
+    let value = if f.reads.len() == 1 && status == Check::Mismatch {
+        f.reads[0].raw().unwrap_or("—")
+    } else {
+        observed(f, status, zh)
+    };
+    let mut rows = vec![Row {
+        cells: [
+            name.into(),
+            readable(f.original.as_deref().unwrap_or("—"), zh).into(),
+            readable(f.configured.as_deref().unwrap_or("—"), zh).into(),
+            format!("{arrow}{}", readable(value, zh)),
+        ],
+        status,
+        detail: info,
+        expand: expandable.then(|| f.id.clone()),
+    }];
+    rows.extend(children);
+    rows
+}
+#[test]
+fn expansion_never_changes_the_parent() {
+    let f = Field {
+        id: "windows.build".into(),
+        original: None,
+        configured: Some("42".into()),
+        rule: Rule::Unsigned,
+        reads: ["42", "43"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, v)| ReadResult {
+                method: i.to_string(),
+                state: Some(ValueState::Present(v.into())),
+                error: None,
+            })
+            .collect(),
+    };
+    let a = rows(&f, f.summary(), false, false, true);
+    let b = rows(&f, f.summary(), true, true, true);
+    assert_eq!(a.len(), 1);
+    assert_eq!(b.len(), 3);
+    assert_eq!(a[0].cells[3], "不一致");
+    assert_eq!(b[0].cells[3], "▾  不一致");
+    assert_eq!(b[1].status, Check::Match);
+    assert_eq!(b[2].status, Check::Mismatch);
+    assert_eq!(b[2].cells[3], "43");
+    assert!(b[0].detail.contains("43") && b[0].expand.is_some() && a[0].expand.is_none());
+}

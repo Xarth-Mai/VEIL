@@ -11,8 +11,8 @@ VEIL takes its name from a veil: a boundary between private information and its 
 | Name / wordmark | `V E I L` (uppercase, generous letter spacing) |
 | Design language | Quiet Precision (lightweight, modern, restrained) |
 | Mark | Existing two overlapping ribbons forming a geometric `V` |
-| Appearance | Dark Mode only (Light Mode permanently excluded; no system light-theme following or theme toggle) |
-| Palette (Dark Mode) | Canvas `#10141C` · Surface `#1B222D` · Slate `#64748B` · Silver `#CBD5E1` |
+| Appearance | System default, light or dark |
+| Palette (Dark Mode) | Canvas `#111113` · Surface `#18181B` · Slate `#64748B` · Silver `#CBD5E1` |
 | Palette tone | Slate Gray and desaturated silver-gray on dark neutral surfaces |
 | Secondary ribbon | Slate (`#64748B`) at `35%` opacity |
 | Typography | `Segoe UI Variable` (UI) · `Cascadia Mono` (values/identifiers) |
@@ -23,7 +23,7 @@ The mark expresses the relationship between private identity and its intended pr
 
 Use semantic status colors only when they convey actual meaning. Never communicate status through color alone. Preserve the proportions of the existing vector mark and ensure sufficient contrast against VEIL's dark surfaces.
 
-For full UI tokens, Dark Mode specifications, layout structure, and static preview screens, see [Design system](DESIGN.md). For launch and interaction motion rules, see [Motion specification](MOTION.md).
+For full UI tokens, theme specifications and layout structure, see [Design system](DESIGN.md). For launch and interaction motion rules, see [Motion specification](MOTION.md).
 
 ## Assets
 

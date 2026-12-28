@@ -1,8 +1,8 @@
 # VEIL — Product specification
 
 **Version:** 0.2 draft  
-**Status:** Desktop and MSI development build, native acceptance pending
-**Target platform:** Windows x64  
+**Status:** Native desktop development build, native acceptance pending
+**Target platform:** Windows 11 23H2 (22631) or newer, x64
 **Audience:** Enterprise IT administrators and authorized endpoint operators
 
 This specification describes proposed capabilities and acceptance criteria. The initial CLI has limited coverage and awaits Windows acceptance testing. All UI layouts and status examples referenced here are static design previews.
@@ -184,77 +184,24 @@ A 100-year update pause is not a supported Windows servicing guarantee. Preserve
 
 ## 7. Deployment
 
-Windows Installer is the initial standalone package format. Both options should reuse the same validated package, profile model and deployment logic.
-
-| Option | Advantages | Trade-offs |
-| --- | --- | --- |
-| Standalone deployment | Simpler iteration; preserves existing applications and data | Existing configuration varies |
-| Enterprise image integration | Reproducible baseline; easier controlled rollout | Image maintenance and validation overhead |
-
-An installation image alone does not create a hardware privacy boundary. Initial deployment must identify the actual supported scope and distinguish existing host metadata from workspace identity.
-
-### 7.1 Lifecycle
-
-Install → initialize → validate → activate supported profile → observe → ready.
-
-Stop or report degradation when prerequisites are unavailable. Do not claim successful activation if observations remain unverified.
-
-### 7.2 One-click redeployment
-
-The GUI must support repair of VEIL-owned components after accidental damage or a compatible OS upgrade. Repair is idempotent and preserves identity profiles and authorized backups. A compatible, trusted package must be available before redeployment.
-
-Unknown or unsupported platform changes must produce a diagnostic outcome, not an unconditional retry.
-
-### 7.3 Recovery
-
-Restore changes owned by VEIL, retain user data, and verify the resulting state. Provide actionable errors, restart requirements and a rollback path. Do not delete unrelated configuration, audit data or historical records. Normal recovery capability is recorded here as a **design requirement only**; no low-level modification or recovery mechanism has been implemented or tested.
+Distribute one x64 executable. Installation and removal manage only the current user’s Start menu shortcut. Never rotate configuration during maintenance. Recovery and signed enterprise deployment require separate qualification
 
 ## 8. Desktop interface
 
-Follow the **Quiet Precision** design language with Modern Minimal Desktop layout and Fluent 2 native interaction conventions across three primary views (`Identity`, `Deployment`, `System`). The UI is **Dark Mode only**—Light Mode is permanently excluded, VEIL does not follow the system light theme, and no theme toggle is provided. Accessibility requirements remain dark-mode contrast, Windows DPI scaling, keyboard navigation, and Reduced Motion. The first implementation uses WPF on .NET 10.
-
-See [Design system](DESIGN.md) for color/typography/spacing tokens, accessibility requirements, and the static conceptual preview (`Identity – Hardware identity overview`, `Profile`, `Environment`, `Hardware Status`, `Local workspace · No remote connection`, `VEIL v0.1.0 · Design preview`). See [Motion specification](MOTION.md) for the non-blocking **Reveal & Shine** launch sequence (`1400 ms`, `ease-out`, Reduced Motion aware).
-
-All UI layouts, metrics, and status values shown in documentation are **static preview content only** and do not claim implemented or verified functionality.
-
-### 8.1 Identity
-
-The main page is a comparison table.
-
-| Property | Original | Desired | Observed | Status |
-| --- | --- | --- | --- | --- |
-| Workspace identifier | Restricted | Profile A | Profile A | Consistent |
-| CPU capabilities | Native | Native | Native | Native |
-| IPv6 | Enabled | Enabled | Enabled | Native |
-
-Example values are illustrative only.
-
-Support field grouping, difference filtering, refresh, source details and redacted copy/export. Original identifiers require appropriate authorization to reveal.
-
-### 8.2 Deployment
-
-Display installed component versions, package verification, profile version, backup availability, health and restart requirements.
-
-Actions: install, activate/deactivate supported profiles, repair, restore, import/export and uninstall. Show confirmation for consequential operations and preserve the previous verified configuration until a replacement succeeds.
-
-### 8.3 System
-
-Display system version, platform capabilities, optional feature state, firmware virtualization, hypervisor runtime, network availability, servicing status and security posture.
-
-Provide single-item and batch application of supported local configuration, with a change preview, dependency checks, result verification, recovery and restart indication.
+Follow [Quiet Precision](DESIGN.md). Use Overview, Details, Adjustments and Settings. Only Details has module navigation. Read Again shares one snapshot between Overview and Details. Change Veil requires explicit confirmation and changes only the local set
 
 ## 9. Technology choices
 
 | Area | Candidate |
 | --- | --- |
 | Core and deployment | Rust |
-| GUI | WPF on .NET 10 |
+| GUI | Rust, Win32, Direct2D and DirectWrite |
 | Optional trusted kernel component | WDK / KMDF; feasibility TBD |
 | Configuration | Versioned JSON |
 | Privileged IPC, if needed | Authenticated named pipes with restrictive ACLs |
 | Secret and identifier storage | Windows-provided protected storage |
 | Diagnostics | Structured logs / Windows Event Log |
-| Distribution | Windows Installer MSI, trusted distribution pending |
+| Distribution | Single x64 executable, trusted distribution pending |
 
 Prefer a single user-mode application unless a demonstrated lifecycle requirement justifies a separate service. Do not add a kernel component merely to satisfy a proposed architecture.
 
@@ -278,12 +225,12 @@ Acceptance testing must cover clean installation, existing installation, repeate
 
 ## 11. Open decisions
 
-- Initial Windows versions and supported builds.
+- Qualify the 22631 baseline and later builds.
 - Exact privacy boundary and field support matrix.
 - Whether a trusted kernel component is required and feasible.
 - Profile storage and identity derivation policy.
 - Standalone package versus enterprise image integration.
-- Native acceptance of the WPF desktop and MSI maintenance workflow.
+- Native acceptance of the native desktop and shortcut lifecycle.
 - Enterprise review and release verification process.
 
 ## 12. Responsibility
