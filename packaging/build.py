@@ -4,7 +4,6 @@ from pathlib import Path
 from shutil import copyfile
 from subprocess import check_output, run
 from tempfile import TemporaryDirectory
-from zipfile import ZIP_DEFLATED, ZipFile
 import hashlib
 import json
 import sys
@@ -49,7 +48,6 @@ def inspect_package(package, stage, names):
 
 
 def build(source, destination):
-    repo = Path(__file__).resolve().parents[1]
     names = ["veil.exe", "Veil.Desktop.exe"]
     destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination) as temp:
@@ -69,21 +67,10 @@ def build(source, destination):
         package = stage / "Veil.msi"
         run(["wixl", "-a", "x64", "-o", package, "Veil.wxs"], cwd=stage, check=True)
         inspect_package(package, stage, names)
-        portable = stage / "Veil-portable-x64.zip"
-        with ZipFile(portable, "w", compression=ZIP_DEFLATED) as archive:
-            for name in names:
-                archive.write(stage / name, name)
-            for doc in ("LICENSE", "README.md", "docs/RESPONSIBLE-USE.md"):
-                archive.write(repo / doc, doc)
-        with ZipFile(portable) as archive:
-            require(not archive.testzip(), "Portable archive failed CRC validation")
-            for name in names:
-                require(archive.read(name) == (stage / name).read_bytes(), "Portable payload mismatch")
-        files = [package, portable]
-        hashes = {file.name: hashlib.sha256(file.read_bytes()).hexdigest()
-                  for file in [*files, *(stage / name for name in names)]}
+        hashes = {name: hashlib.sha256((stage / name).read_bytes()).hexdigest()
+                  for name in [package.name, *names]}
         manifest = stage / "SHA256SUMS"
-        manifest.write_text("".join(f"{hashes[file.name]}  {file.name}\n" for file in files), encoding="ascii")
+        manifest.write_text(f"{hashes[package.name]}  {package.name}\n", encoding="ascii")
         evidence = stage / "acceptance.json"
         evidence.write_text(json.dumps({
             "architecture": "x86_64", "sha256": hashes,
@@ -96,7 +83,7 @@ def build(source, destination):
             blank = json.loads(evidence.read_text(encoding="utf-8"))
             blank["sha256"] = old.get("sha256")
             require(old == blank, "Existing acceptance record has edits, choose another output directory")
-        for file in [*files, manifest, evidence]:
+        for file in (package, manifest, evidence):
             file.replace(destination / file.name)
         print((destination / manifest.name).read_text(), end="")
 

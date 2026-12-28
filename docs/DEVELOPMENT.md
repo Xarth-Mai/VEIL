@@ -196,7 +196,7 @@ No kernel module is planned for the initial release. Any later legitimate integr
 
 ## 9. Deployment and recovery
 
-**M4 development package** — With Python 3, wixl and msitools on Linux run `python3 packaging/build.py INPUT_DIR OUTPUT_DIR` against an isolated directory containing the matching Windows x64 `Veil.Desktop.exe` and `veil.exe`. The builder inspects MSI scope, architecture, transaction sequence and file ownership and compares the extracted payload to the inputs. The printed hash identifies the artifact, without authenticating its publisher
+**M4 development package** — Distribute only the x64 MSI. The desktop and CLI are internal components of the same installation. With Python 3, wixl and msitools on Linux run `python3 packaging/build.py INPUT_DIR OUTPUT_DIR` against an isolated directory containing the matching Windows x64 `Veil.Desktop.exe` and `veil.exe`. The builder inspects MSI scope, architecture, transaction sequence and file ownership and compares the extracted payload to the inputs. The printed hash identifies the artifact, without authenticating its publisher
 
 The unsigned test MSI uses Windows Installer standard actions in Program Files. Windows Installer owns rollback, maintenance and removal. It never creates or deletes user credentials. Do not install over a different build with the same product version. Upgrades, signed distribution, interrupted maintenance and native recovery still require validation
 
@@ -223,7 +223,7 @@ Do not ship a production installer until the distribution trust path, upgrade be
 
 **Implemented** — The WPF client checks the adjacent collector against the SHA-256 value embedded at publish time. It uses fixed arguments, bounded output and a 20-second timeout per invocation. Only an explicit draft operation writes a credential. An uncertain write requires a new read before retry. Inventory refresh and cancellation never request rotation
 
-Run `dotnet run --project tests/desktop` for portable contract checks. The desktop requires the x64 .NET 10 Desktop Runtime. The package view reports registration and hands maintenance to Windows. A matching file digest does not establish a trusted publisher or authorize an installation
+Run `dotnet run --project tests/desktop` for cross-platform contract checks. The desktop requires the x64 .NET 10 Desktop Runtime. The package view reports registration and hands maintenance to Windows. A matching file digest does not establish a trusted publisher or authorize an installation
 
 Keep the existing [Quiet Precision design system](DESIGN.md) and [Reveal & Shine motion](MOTION.md). Dark Mode only. Respect keyboard navigation, DPI scaling, contrast and Reduced Motion. The 1400 ms launch motion must not impose a mandatory loading delay.
 

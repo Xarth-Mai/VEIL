@@ -37,7 +37,7 @@ It brings hardware identity inventory, scoped device privacy, local system confi
 
 ## Desktop
 
-The Simplified Chinese desktop requires the .NET 10 Desktop Runtime x64. Keep `Veil.Desktop.exe` and the matching `veil.exe` together. The desktop checks the collector hash before launching it. This pairing check does not authenticate the publisher
+The Simplified Chinese desktop requires the .NET 10 Desktop Runtime x64. The MSI installs `Veil.Desktop.exe` and its matching `veil.exe` together. The desktop checks the collector hash before launching it. This pairing check does not authenticate the publisher
 
 - **身份管理 (Identity)** — Create or reopen a local draft, select a scope and use **刷新一套** to replace all four application aliases after confirmation. **重新采集** or F5 only refreshes readings. Filter by label, field or source
 - **部署与恢复 (Deployment)** — Check MSI registration and collector pairing. Open Windows Programs and Features for maintenance
@@ -66,9 +66,9 @@ Inventory reports host aggregates and per-interface network properties without d
 
 Use `veil report export --redacted` to write the diagnostic summary to standard output. It still includes system capabilities and network configuration statistics
 
-### Test packages
+### Windows Installer
 
-For an authorized isolated Windows x64 test environment, extract `Veil-portable-x64.zip` and open `Veil.Desktop.exe` with the .NET 10 Desktop Runtime installed. Keep the companion CLI beside it. The ZIP requires no MSI registration. Both the ZIP and the MSI are unsigned development artifacts
+VEIL ships as a single Windows x64 MSI. In an authorized isolated Windows x64 test environment, install the .NET 10 Desktop Runtime, verify the origin of `Veil.msi`, then install it and launch VEIL from Start. The current development package is unsigned
 
 On Linux, use `python3 packaging/build.py target/desktop target/installer` with wixl and msitools installed. The builder checks both executables, creates a Start menu entry in the MSI and produces SHA256SUMS and a blank Windows acceptance record. Keep completed evidence outside the build output directory
 

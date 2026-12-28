@@ -98,10 +98,10 @@ var desktop = Path.Combine(root, "Veil.Desktop.exe");
 var expected = Hash(Path.Combine(bundle, "veil.exe"));
 var expectedDesktop = Hash(Path.Combine(bundle, "Veil.Desktop.exe"));
 Require(!Directory.Exists(root), "Existing install directory");
-var portable = Path.Combine(bundle, "veil.exe");
-Draft ReadDraft() => Listing.Parse(Run(portable,"profile","list","--json")).Single();
-Require(Listing.Parse(Run(portable,"profile","list","--json")).Length == 0, "Expected an empty draft store");
-Run(portable, "profile", "create", "--scope", "ci.desktop");
+var referenceCli = Path.Combine(bundle, "veil.exe");
+Draft ReadDraft() => Listing.Parse(Run(referenceCli,"profile","list","--json")).Single();
+Require(Listing.Parse(Run(referenceCli,"profile","list","--json")).Length == 0, "Expected an empty draft store");
+Run(referenceCli, "profile", "create", "--scope", "ci.desktop");
 var before = ReadDraft();
 Rollback.Rehearse(package, () => Require(Hash(cli) == expected && Hash(desktop) == expectedDesktop,
     "Transaction did not stage both files"));
