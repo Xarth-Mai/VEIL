@@ -43,7 +43,7 @@ fn tr(zh: bool, s: &str) -> &str {
 }
 struct Capture {
     snapshot: Snapshot,
-    second: ValueState,
+    system: [ValueState; 4],
     cues: ValueState,
     managed: Option<bool>,
 }
@@ -71,13 +71,20 @@ fn work(id: usize) -> Outcome {
     if matches!(id, 0 | 13 | 14 | APPLY | RESTORE) {
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
-            let _ = sender.send(build());
+            system_info(sender);
         });
         capture = collect(Report::Doctor).map(|snapshot| Capture {
             snapshot,
-            second: receiver
-                .recv_timeout(std::time::Duration::from_secs(5))
-                .unwrap_or(ValueState::Failed),
+            system: {
+                let mut values = std::array::from_fn(|_| ValueState::Failed);
+                let deadline = Instant::now() + std::time::Duration::from_secs(5);
+                while let Ok(partial) =
+                    receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                {
+                    values = partial
+                }
+                values
+            },
             cues: cues()
                 .map(|v| ValueState::Present(v.to_string()))
                 .unwrap_or(ValueState::Failed),
@@ -317,7 +324,7 @@ impl App {
                 .map_or_else(|| "—".into(), |v| v.to_string());
             self.modules = modules(
                 c.snapshot,
-                c.second,
+                c.system,
                 c.cues,
                 self.managed == Some(true),
                 &self.modules,
@@ -438,6 +445,7 @@ impl App {
                     }
                     2 => {
                         matches!(m.name, "安全与功能|Security")
+                            || f.id == "windows.version"
                             || f.id.starts_with("sleep.")
                             || f.id == "keyboard.cues"
                             || f.id == "cpu.firmware_virtualization_reported"

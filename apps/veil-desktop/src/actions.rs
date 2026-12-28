@@ -102,21 +102,47 @@ pub fn adjust(enable: bool) -> Result<()> {
     }
     Ok(())
 }
-pub fn build() -> ValueState {
+pub fn system_info(tx: std::sync::mpsc::Sender<[ValueState; 4]>) {
     #[derive(serde::Deserialize)]
+    #[serde(rename_all = "PascalCase")]
     struct Os {
-        #[serde(rename = "BuildNumber")]
-        build: String,
+        build_number: String,
+        version: String,
     }
-    let result = wmi::WMIConnection::new()
-        .and_then(|conn| conn.raw_query::<Os>("SELECT BuildNumber FROM Win32_OperatingSystem"));
-    match result {
-        Ok(mut rows) if rows.len() == 1 => match rows.remove(0).build {
-            s if s.parse::<u32>().is_ok() => ValueState::Present(s),
-            _ => ValueState::Invalid,
-        },
-        _ => ValueState::Failed,
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "PascalCase")]
+    struct Computer {
+        manufacturer: Option<String>,
+        model: Option<String>,
     }
+    let mut values = std::array::from_fn(|_| ValueState::Failed);
+    let Ok(conn) = wmi::WMIConnection::new() else {
+        return;
+    };
+    if let Ok(mut rows) =
+        conn.raw_query::<Os>("SELECT BuildNumber, Version FROM Win32_OperatingSystem")
+        && rows.len() == 1
+    {
+        let os = rows.remove(0);
+        values[0] = if os.build_number.parse::<u32>().is_ok() {
+            ValueState::Present(os.build_number)
+        } else {
+            ValueState::Invalid
+        };
+        values[1] = super::data::description(Some(os.version));
+    }
+    if tx.send(values.clone()).is_err() {
+        return;
+    }
+    if let Ok(mut rows) =
+        conn.raw_query::<Computer>("SELECT Manufacturer, Model FROM Win32_ComputerSystem")
+        && rows.len() == 1
+    {
+        let pc = rows.remove(0);
+        values[2] = super::data::description(pc.manufacturer);
+        values[3] = super::data::description(pc.model);
+    }
+    let _ = tx.send(values);
 }
 fn programs() -> Result<PathBuf> {
     unsafe {

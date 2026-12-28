@@ -37,6 +37,9 @@ pub fn label(id: &str) -> (&'static str, &'static str) {
             "Windows Subsystem for Linux",
         ),
         "feature.virtual_machine_platform" => ("虚拟机平台", "Virtual Machine Platform"),
+        "windows.version" => ("系统版本", "OS version"),
+        "system.manufacturer" => ("电脑制造商", "Computer manufacturer"),
+        "system.model" => ("电脑型号", "Computer model"),
         "windows.build" => ("Windows 内部版本", "Windows build"),
         "sleep.s3" => ("S3 睡眠支持", "S3 sleep"),
         "sleep.s4" => ("S4 休眠支持", "S4 hibernation"),
@@ -58,9 +61,18 @@ pub fn group(id: &str) -> &'static str {
         _ => "系统|System",
     }
 }
+pub fn description(value: Option<String>) -> ValueState {
+    match value {
+        None => ValueState::Missing,
+        Some(v) if v.trim().is_empty() || v.len() > 512 || v.chars().any(char::is_control) => {
+            ValueState::Invalid
+        }
+        Some(v) => ValueState::Present(v),
+    }
+}
 pub fn modules(
     snapshot: Snapshot,
-    second: ValueState,
+    system: [ValueState; 4],
     cues: ValueState,
     managed: bool,
     old: &[Module],
@@ -92,10 +104,6 @@ pub fn modules(
                         .flat_map(|m| &m.fields)
                         .find(|f| f.id == id)
                         .and_then(|f| f.original.clone())
-                        .or_else(|| match &state {
-                            ValueState::Present(v) if !stale => Some(v.clone()),
-                            _ => None,
-                        })
                 } else {
                     None
                 };
@@ -120,6 +128,14 @@ pub fn modules(
                 status => Some(format!("{status:?}")),
             }
         };
+        if singleton
+            && fields[index].original.is_none()
+            && !stale
+            && let ValueState::Present(v) = &state
+            && !v.trim().is_empty()
+        {
+            fields[index].original = Some(v.clone());
+        }
         fields[index].reads.push(ReadResult {
             method,
             state: Some(state),
@@ -130,12 +146,17 @@ pub fn modules(
         let stale = o.freshness != veil_core::Freshness::Fresh;
         add(o.field, o.source, o.value_state, stale)
     }
-    add(
-        "windows.build".into(),
-        "Win32_OperatingSystem.BuildNumber".into(),
-        second,
-        false,
-    );
+    for ((id, source), state) in [
+        ("windows.build", "Win32_OperatingSystem.BuildNumber"),
+        ("windows.version", "Win32_OperatingSystem.Version"),
+        ("system.manufacturer", "Win32_ComputerSystem.Manufacturer"),
+        ("system.model", "Win32_ComputerSystem.Model"),
+    ]
+    .into_iter()
+    .zip(system)
+    {
+        add(id.into(), source.into(), state, false)
+    }
     add(
         "keyboard.cues".into(),
         "SystemParametersInfoW".into(),
@@ -189,7 +210,12 @@ mod tests {
                     item("network.interface"),
                 ],
             },
-            ValueState::Failed,
+            [
+                ValueState::Failed,
+                description(Some("10.0.22631".into())),
+                description(None),
+                description(Some("Model A".into())),
+            ],
             ValueState::Present("false".into()),
             true,
             &[],
@@ -200,7 +226,10 @@ mod tests {
         assert_eq!(observed(f, f.summary(), true), "检查不完整");
         assert_eq!(f.check(&f.reads[0]), Check::Unconfigured);
         assert!(matches(f, "内部") && matches(f, "windows.build") && matches(f, "build"));
-        let cues = &data[0].fields[1];
+        assert_eq!(data[0].fields[2].summary(), Check::Incomplete);
+        assert_eq!(data[0].fields[3].summary(), Check::Unconfigured);
+        assert_eq!(description(Some("bad\0model".into())), ValueState::Invalid);
+        let cues = data[0].fields.last().unwrap();
         assert_eq!(observed(cues, cues.summary(), false), "Mismatch");
     }
 }
