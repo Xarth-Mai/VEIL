@@ -17,3 +17,5 @@ jobs:
       - run: cargo test --locked --workspace
       - if: runner.os == 'Windows'
         run: cargo build --locked --workspace --target x86_64-pc-windows-msvc
+      - if: runner.os == 'Windows'
+        run: cargo test --locked -p veil-cli --test commands draft_persistence_across_processes -- --ignored

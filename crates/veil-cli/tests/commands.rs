@@ -79,3 +79,28 @@ fn redacted_export_uses_the_read_only_report_path() {
         assert_eq!(output.status.code(), Some(3));
     }
 }
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+#[ignore = "writes two test drafts on a disposable Windows CI runner"]
+fn draft_persistence_across_processes() {
+    let create = |scope: &str| {
+        let output = run(&["profile", "create", "--scope", scope]);
+        assert!(output.status.success());
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(!text.contains(scope));
+        assert!(text.ends_with(" Draft revision=1\n"));
+        text
+    };
+    let first = create("ci.first");
+    assert!(first == create("ci.first"));
+    assert!(first != create("ci.second"));
+    let id = first.split_whitespace().next().unwrap();
+    let show = run(&["profile", "show", id]);
+    assert!(show.status.success() && show.stdout == first.as_bytes());
+    let list = run(&["profile", "list"]);
+    assert!(list.status.success() && String::from_utf8_lossy(&list.stdout).contains(id));
+    let verify = run(&["validate", id]);
+    assert_eq!(verify.status.code(), Some(4));
+    assert!(verify.stdout.starts_with(b"Unknown"));
+}

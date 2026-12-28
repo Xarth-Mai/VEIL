@@ -1,11 +1,11 @@
 # VEIL — Product specification
 
 **Version:** 0.2 draft  
-**Status:** Design / pre-implementation  
+**Status:** M1 inventory and M2 local drafts in progress
 **Target platform:** Windows x64  
 **Audience:** Enterprise IT administrators and authorized endpoint operators
 
-This specification describes proposed capabilities and acceptance criteria. No implementation or platform compatibility has yet been verified. All UI layouts and status examples referenced here are static design previews.
+This specification describes proposed capabilities and acceptance criteria. The initial CLI has limited coverage and awaits Windows acceptance testing. All UI layouts and status examples referenced here are static design previews.
 
 For implementation contracts, development milestones, concrete test cases and release gates, see the [Development handbook](DEVELOPMENT.md).
 

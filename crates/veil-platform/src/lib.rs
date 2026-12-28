@@ -41,3 +41,5 @@ fn interface_rows_expose_only_numeric_properties() {
         assert_eq!(interface_summary(kind, mtu, status), ValueState::Invalid);
     }
 }
+
+pub mod profiles;

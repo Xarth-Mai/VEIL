@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use std::time::SystemTime;
+mod validation;
 
 pub struct Snapshot {
     pub schema_version: u32,

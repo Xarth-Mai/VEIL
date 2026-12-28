@@ -1,7 +1,7 @@
 # VEIL — Development handbook
 
 **Version:** 0.2 draft  
-**Status:** Pre-implementation; no capability or compatibility claim  
+**Status:** M1 inventory and M2 local drafts in progress
 **Target:** Windows 11 x64, explicitly tested builds only  
 **Audience:** Maintainers and authorized enterprise IT teams
 
@@ -37,6 +37,10 @@ VEIL is an enterprise tool, not a gaming tool. Do not use it alongside games. Ga
 P0 failures block a release. Track each capability as Planned, Implemented or Verified; mark implementation and verification separately when evidence is incomplete. Planned features do not count as passed tests.
 
 ## 2. Repository and ownership
+
+**Implemented** — `veil-core` contains platform-independent records, `veil-platform` uses Windows-only `windows-sys` bindings for local read-only queries, and `veil-cli` renders summaries. Run `cargo test --locked --workspace` for synthetic and command tests
+
+**Verification** — Windows CI is configured to exercise command routing and basic collection on a hosted runner. Windows 11 hardware evidence for T01, T02, T07, T11 and T12 is still pending. The layout below includes planned components
 
 Start with a small Rust workspace. Split crates only where a stable dependency boundary exists.
 
@@ -77,7 +81,7 @@ Use explicit typed records rather than an unstructured string dictionary.
 
 Values distinguish Present, Missing, Unsupported, AccessDenied, Invalid and Failed. A missing serial is not an empty serial. A cached value is not a fresh observation. Original physical identities, application pseudonyms, capabilities, topology, runtime state and historical records use separate semantic types.
 
-Use UTC timestamps and explicit schema versions. Treat UUIDs, serials, MAC addresses and other unique identifiers as sensitive. Normalize only according to the field's documented semantics; preserve raw values separately only when authorized and necessary. Never infer identity from display names or enumeration order. Uncertain device correlation must remain unresolved.
+Core records use `SystemTime` for absolute instants and track freshness separately from observation time. Derive `recovery_required` from `OperationStatus::RecoveryRequired` to avoid conflicting flags. Use UTC timestamps and explicit schema versions. Treat UUIDs, serials, MAC addresses and other unique identifiers as sensitive. Normalize only according to the field's documented semantics; preserve raw values separately only when authorized and necessary. Never infer identity from display names or enumeration order. Uncertain device correlation must remain unresolved.
 
 ## 4. Inventory and platform integration
 
@@ -99,6 +103,10 @@ Implementation order: synthetic collectors, one real collector at a time, then a
 
 ## 5. Identity profile lifecycle
 
+**Implemented for drafts** — The local scope is one Windows user on one computer. A generic Credential Manager target named `VEIL.Draft.v1:<label>` contains versioned JSON encoded with Serde. The system RNG supplies independent 128-bit management and pseudonym values. A non-shared lock file under Local AppData serializes VEIL writers. Busy or inaccessible storage returns an error. Invalid records block creation. The limit is 256 drafts. The zeroize crate clears temporary secret buffers
+
+**Trust boundary** — Treat other processes running as the same user as able to read or change these drafts. The label and management ID are non-secret metadata. Deleting the credential loses the draft. Enrollment, migration, backup, retirement and application access remain pending. Neither an application identity nor a physical asset binding can be inferred from a label
+
 A profile is an enterprise application identity namespace, not a claim to be the manufacturer's serial number or an OS-issued identifier.
 
 Generate a random scoped identifier once and persist it for the authorized asset and scope. Reuse the saved mapping across reboots and repairs. Use cryptographically secure randomness and an opaque application namespace. Do not derive identifiers by editing a few characters of the original hardware serial. Where an organization explicitly needs deterministic derivation, evaluate a keyed, domain-separated construction through independent security review before release.
@@ -110,6 +118,10 @@ Lifecycle: Draft -> Active -> Retired. A pending migration retains the previous 
 Store the protected mapping separately from ordinary configuration. Use Windows-provided protected storage in the correct user or service security context plus restrictive ACLs. Do not place raw identifiers, keys or complete mappings in plaintext configuration, diagnostic logs or public fixtures. Export redacted metadata by default; authorized backup and restoration of sensitive records require a separate protected format and explicit operator approval.
 
 ## 6. Consistency and privacy assessment
+
+**Implemented in core** — `Profile::validate_mapping` compares a single active mapping against a supplied snapshot after the caller has authorized access. A fresh disagreement takes precedence over incomplete readings. Duplicate sources, stale values and partial support prevent a successful match. Evidence references use the capture ID and observation index within that snapshot only
+
+**Planned** — Active mapping storage, enrollment and independent application observations remain pending. Synthetic comparisons do not establish privacy coverage
 
 Compare only observations of the same semantic field, device and declared scope. Validate observations independently of desired configuration. A native serial and an enterprise pseudonym are intentionally different, not a mismatch.
 
@@ -130,20 +142,30 @@ For stronger isolation, evaluate separately managed hardware or a supported isol
 
 ## 7. Application contract and access control
 
-The initial CLI is local and read-only by default. Proposed interface:
+The initial CLI runs locally without elevation. Implemented commands:
 
 ```text
 veil inventory
-veil profile list
-veil profile create --scope <authorized-scope>
-veil profile show <profile-id>
-veil validate <profile-id>
 veil environment
-veil report export --redacted
 veil doctor
 ```
 
-These are proposed VEIL commands, not existing binaries. The first milestone implements inventory, environment and doctor; profile and validation commands follow in milestone two.
+- Inventory reports active logical processors, installed memory in KiB, firmware type, logical drive count, visible monitor count and IP interface counts by family. SetupAPI counts present disk, display, USB, Bluetooth, media and battery class entries up to 4096 per class. These are setup class entries and can include virtual devices. The interface table also reports numeric type, MTU and operational status for up to 512 interfaces, including virtual interfaces. Additional rows cause a partial result. Names, addresses and stable identifiers are excluded from snapshots. Counts do not establish connectivity, physical device identity or hardware health
+- Environment reports the Windows build, S3, S4 and Modern Standby capabilities and the firmware virtualization feature flag. This flag does not establish IOMMU or hypervisor state. Other areas in section 8 remain planned
+- Doctor runs both sets of queries once and counts fresh readings. All reports include the build when available. A missing build leaves `platform_build` unset. Each result reports its source and freshness. Further device classes, cancellation and time limits remain open
+- Exit codes are 0 for complete readings, 1 for output failure, 2 for usage errors, 3 for unsupported platforms and 4 for incomplete readings. No build has been qualified for release
+
+Implemented draft and reporting commands:
+
+```text
+veil profile list
+veil profile create --scope <label>
+veil profile show <profile-id>
+veil validate <profile-id>
+veil report export --redacted
+```
+
+Scope labels contain 1–64 lowercase ASCII letters, digits, periods, underscores or hyphens and start with a letter or digit. Only explicit creation persists a draft. List and show expose management IDs and revisions. Validation of an existing draft returns Unknown (exit 4). Redacted export writes the same diagnostic summary as doctor to stdout without accessing the vault. Storage errors return exit 1
 
 When a persistent service is justified, expose only typed operations such as GetInventorySummary, GetScopedIdentity, ValidateProfile and GetOperationStatus. Administrative profile mutation and deployment require independently authorized operations. Resolve the caller's Windows security context on the server; do not trust a caller-provided role or scope. Local-only named pipes must use restrictive access controls, reject remote clients, and enforce per-request authorization. Bound message sizes, request lifetimes and concurrency. Never expose arbitrary command execution, registry write, driver loading or memory access over IPC.
 

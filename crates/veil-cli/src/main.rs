@@ -6,11 +6,45 @@ use std::{
     process::ExitCode,
 };
 use veil_core::{Freshness, Semantic, Snapshot, ValueState};
-use veil_platform::{Report, collect};
-const USAGE: &str = "Usage: veil inventory | environment | doctor | report export --redacted";
+use veil_platform::{
+    Report, collect,
+    profiles::{self, Error, Request},
+};
+
+const USAGE: &str = "Usage: veil inventory | environment | doctor | report export --redacted
+       veil profile list | profile create --scope <scope> | profile show <id> | validate <id>";
+
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
     ExitCode::from(2)
+}
+
+fn profile(request: Request<'_>, validate: bool) -> ExitCode {
+    let records = match profiles::execute(request) {
+        Ok(rows) => rows,
+        Err(Error::InvalidInput) => return usage(),
+        Err(error) => {
+            eprintln!("Profile: {error:?}");
+            return if error == Error::Unsupported {
+                ExitCode::from(3)
+            } else {
+                ExitCode::FAILURE
+            };
+        }
+    };
+    let mut out = io::stdout().lock();
+    if validate {
+        return match writeln!(out, "Unknown (draft; no authorized application evidence)") {
+            Ok(()) => ExitCode::from(4),
+            Err(_) => ExitCode::FAILURE,
+        };
+    }
+    for item in records {
+        if writeln!(out, "{} Draft revision={}", item.id, item.revision).is_err() {
+            return ExitCode::FAILURE;
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 fn main() -> ExitCode {
@@ -22,6 +56,10 @@ fn main() -> ExitCode {
         ["inventory"] => Report::Inventory,
         ["environment"] => Report::Environment,
         ["doctor"] | ["report", "export", "--redacted"] => Report::Doctor,
+        ["profile", "list"] => return profile(Request::List, false),
+        ["profile", "create", "--scope", scope] => return profile(Request::Create(scope), false),
+        ["profile", "show", id] => return profile(Request::Show(id), false),
+        ["validate", id] => return profile(Request::Show(id), true),
         ["--help" | "-h"] => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

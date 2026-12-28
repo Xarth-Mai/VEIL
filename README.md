@@ -11,7 +11,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-64748b?style=flat-square"></a>
   <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-64748b?style=flat-square">
-  <img alt="Status: Design phase" src="https://img.shields.io/badge/status-design%20phase-64748b?style=flat-square">
+  <img alt="Status: Inventory development" src="https://img.shields.io/badge/status-inventory%20development-64748b?style=flat-square">
 </p>
 
 <p align="center">
@@ -30,10 +30,30 @@ VEIL is an open-source project designed for enterprise IT teams and authorized e
 It brings hardware identity inventory, scoped device privacy, local system configuration and deployment management into a compact desktop experience. Its focus is predictable, manageable operation without compromising the normal functionality of Windows and connected hardware.
 
 > [!NOTE]
-> VEIL is currently in the design phase. All documentation and UI previews describe planned concepts only—not a working release, verified driver, or implemented capability.
+> M1 and M2 are in progress. The Windows x64 CLI supports read-only inventory and local identity drafts. No Windows build has completed acceptance testing. Profile activation, application delivery, desktop views and deployment remain planned
 
 > [!WARNING]
 > **Prohibited use:** Do **not** use VEIL alongside games (including normal, non-cheating gameplay sessions), for anti-cheat bypass, ban evasion, circumvention of service rules, or unauthorized modification of devices or third-party systems. It is intended solely for legitimate, explicitly authorized enterprise-owned environments (asset management, privacy research, and controlled testing). Even without cheating intent, games or security software may classify the environment as anomalous and refuse launch, force exit, restrict accounts, or issue bans. No guarantee of compatibility, safety, non-detection, or ban avoidance is provided. See [Responsible use](docs/RESPONSIBLE-USE.md).
+
+## Run from source
+
+Use Rust with the pinned toolchain on Windows x64. Run these commands from the repository root without elevation in an authorized test environment
+
+```powershell
+cargo run --locked -- inventory
+cargo run --locked -- environment
+cargo run --locked -- doctor
+```
+
+Inventory reports host aggregates and per-interface network properties without device identifiers. Environment reports selected capabilities. Doctor combines both and counts fresh results. Exit code `4` means partial results, `3` an unsupported platform, and `2` invalid arguments. A zero exit code only confirms that the requested readings were available
+
+Use `veil report export --redacted` to write the diagnostic summary to standard output. It still includes system capabilities and network configuration statistics
+
+### Local drafts
+
+Only `veil profile create --scope <label>` writes a draft. Supply a non-sensitive, approved scope label. Windows Credential Manager stores a draft for the current user on this computer. Repeating the command returns the existing management ID. The label is visible in the credential target. Never use a hardware identifier or secret as a label
+
+Use `veil profile list` and `veil profile show <id>` to inspect management IDs and revisions. The CLI never prints the application pseudonym. `veil validate <id>` reports `Unknown` and exits with code 4 for drafts. No application receives an identity
 
 ## Design goals
 
