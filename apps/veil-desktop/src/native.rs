@@ -148,6 +148,7 @@ struct App {
     start: Option<Instant>,
     column: usize,
     table_width: i32,
+    reset_selection: bool,
     checks: Vec<Vec<Check>>,
     counts: [usize; 4],
 }
@@ -346,13 +347,16 @@ impl App {
                 .snapshot
                 .platform_build
                 .map_or_else(|| "—".into(), |v| v.to_string());
-            self.modules = modules(
+            let current = modules(
                 c.snapshot,
                 c.system,
                 c.cues,
                 self.managed == Some(Journal::Applied),
                 &self.modules,
             );
+            self.group = refreshed_group(&self.modules, self.group, &current);
+            self.modules = current;
+            self.reset_selection = true;
             self.counts = [0; 4];
             self.checks = self
                 .modules
@@ -382,7 +386,6 @@ impl App {
             let mut t = SYSTEMTIME::default();
             GetLocalTime(&mut t);
             self.last = format!("{:02}:{:02}:{:02}", t.wHour, t.wMinute, t.wSecond);
-            self.group = self.group.min(self.modules.len());
             self.detail.clear();
         }
         if let Some(e) = result.error {
@@ -776,8 +779,15 @@ impl App {
     }
     unsafe fn fill(&mut self, width: i32) {
         let list = self.child(TABLE);
-        let selected = SendMessageW(list, LVM_GETNEXTITEM, usize::MAX, LVNI_SELECTED as isize);
-        let top = SendMessageW(list, LVM_GETTOPINDEX, 0, 0);
+        let (selected, top) = if std::mem::take(&mut self.reset_selection) {
+            self.column = 0;
+            (0, 0)
+        } else {
+            (
+                SendMessageW(list, LVM_GETNEXTITEM, usize::MAX, LVNI_SELECTED as isize),
+                SendMessageW(list, LVM_GETTOPINDEX, 0, 0),
+            )
+        };
         SendMessageW(list, WM_SETREDRAW, 0, 0);
         SendMessageW(list, LVM_DELETEALLITEMS, 0, 0);
         SetWindowTheme(
@@ -1003,16 +1013,12 @@ impl App {
                 let value = if id == 23 {
                     report(&self.rows, self.zh)
                 } else if id == 31 {
-                    self.selected().map_or(String::new(), |r| {
-                        r.cells[self.column]
-                            .trim_start_matches(['▸', '▾'])
-                            .trim_start()
-                            .to_string()
-                    })
+                    self.selected()
+                        .map_or(String::new(), |r| r.cell_text(self.column).to_owned())
                 } else {
                     self.rows
                         .iter()
-                        .map(|row| row.cells.join("\t"))
+                        .map(Row::tab_separated)
                         .collect::<Vec<_>>()
                         .join("\r\n")
                 };
@@ -1057,11 +1063,14 @@ impl App {
                 }
             }
             30 => self.detail.clear(),
-            32..=48 => {
+            32..=48 if id - 32 <= self.modules.len() => {
                 self.group = id - 32;
                 self.detail.clear()
             }
             _ => return,
+        }
+        if matches!(id, 1..=4 | FIND | SEARCH | 15 | 16 | 32..=48) {
+            self.reset_selection = true;
         }
         self.layout();
         match id {
@@ -1395,7 +1404,12 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> is
                         a.finish();
                         a.layout()
                     }
-                    CLICK => a.click(wp),
+                    CLICK => {
+                        if wp == 31 && (1..=4).contains(&lp) {
+                            a.column = lp as usize - 1;
+                        }
+                        a.click(wp)
+                    }
                     _ => {
                         a.column = (lp as usize).min(3);
                         let row = if wp == usize::MAX {
@@ -1570,8 +1584,12 @@ pub fn run() {
                             PostMessageW(hwnd, WM_APP + 4, usize::MAX, 3);
                             continue;
                         }
+                        49..=52 if ctrl => {
+                            SendMessageW(hwnd, CLICK, 31, msg.wParam as isize - 48);
+                            continue;
+                        }
                         67 if ctrl => {
-                            PostMessageW(hwnd, CLICK, 31, 0);
+                            SendMessageW(hwnd, CLICK, 31, 0);
                             continue;
                         }
                         _ => {}

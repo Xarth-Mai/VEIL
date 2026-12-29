@@ -71,6 +71,29 @@ pub fn group(id: &str) -> &'static str {
         _ => "系统|System",
     }
 }
+// Sidebar index zero represents all modules
+pub fn refreshed_group(old: &[Module], selected: usize, current: &[Module]) -> usize {
+    selected
+        .checked_sub(1)
+        .and_then(|index| old.get(index))
+        .and_then(|module| current.iter().position(|m| m.name == module.name))
+        .map_or(0, |index| index + 1)
+}
+
+#[test]
+fn selection_follows_the_module_across_refreshes() {
+    let module = |name| Module {
+        name,
+        fields: vec![],
+    };
+    let old = [module("System"), module("Memory")];
+    let new = [module("Memory"), module("Devices")];
+    assert_eq!(refreshed_group(&old, 0, &new), 0);
+    assert_eq!(refreshed_group(&old, 2, &new), 1);
+    assert_eq!(refreshed_group(&old, 1, &new), 0);
+    assert_eq!(refreshed_group(&old, 2, &[]), 0);
+}
+
 pub fn description(value: Option<String>) -> ValueState {
     match value {
         None => ValueState::Missing,
@@ -422,6 +445,24 @@ pub struct Row {
     pub detail: String,
     pub expand: Option<String>,
 }
+impl Row {
+    pub fn cell_text(&self, column: usize) -> &str {
+        let value = self.cells[column].as_str();
+        match column {
+            3 if self.expand.is_some() => value
+                .strip_prefix("▸  ")
+                .or_else(|| value.strip_prefix("▾  "))
+                .unwrap_or(value),
+            0 if self.report_name.is_none() => value.strip_prefix("      ").unwrap_or(value),
+            _ => value,
+        }
+    }
+
+    pub fn tab_separated(&self) -> String {
+        [0, 1, 2, 3].map(|column| self.cell_text(column)).join("\t")
+    }
+}
+
 fn readable(s: &str, zh: bool) -> &str {
     match (s, zh) {
         ("true", true) => "是",
@@ -628,7 +669,7 @@ fn expansion_never_changes_the_parent() {
             .collect(),
     };
     let a = rows(&f, f.summary(), false, false, true);
-    let b = rows(&f, f.summary(), true, true, true);
+    let mut b = rows(&f, f.summary(), true, true, true);
     assert_eq!(a.len(), 1);
     assert_eq!(b.len(), 3);
     assert_eq!(a[0].cells[3], "不一致");
@@ -636,6 +677,11 @@ fn expansion_never_changes_the_parent() {
     assert_eq!(b[1].status, Check::Match);
     assert_eq!(b[2].status, Check::Mismatch);
     assert_eq!(b[2].cells[3], "43");
+    assert_eq!(b[0].cell_text(3), "不一致");
+    assert_eq!(b[0].tab_separated(), a[0].tab_separated());
+    assert_eq!(b[2].tab_separated(), "1\t\t\t43");
+    b[2].cells[3] = "▸  literal".into();
+    assert_eq!(b[2].cell_text(3), "▸  literal");
     assert!(b[0].detail.contains("43") && b[0].expand.is_some() && a[0].expand.is_none());
 }
 
